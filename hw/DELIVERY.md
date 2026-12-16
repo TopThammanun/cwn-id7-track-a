@@ -35,7 +35,7 @@
 | US-18 `/telemetry` สำหรับไอทีเท่านั้น | Must | FR-11 · FR-12 · BR-G12 · NFR-05 | TC-AUTH-1 · TC-G12-2 · TC-G12-3 · TC-TEL-1 | ผ่าน 4/4 |
 | US-19 API key และ GPU 2 ใบแทนกันได้ | Must | FR-05 · FR-11 · FR-14 · FR-17 · BR-G5 · NFR-03 · NFR-05 | TC-TEL-1 · TC-FO-1 | ผ่าน 2/2 |
 | US-20 ถูก ≥ 80.0 และดีกว่า Baseline ≥ 5.0 | Must | FR-06 · FR-16 · FR-18 · BR-R1 · BR-R2 · BR-R3 · BR-R4 · BR-G7 · NFR-02 · NFR-08 | TC-AI-1 (ซ้อมสูตร `status_agreement` แบบออฟไลน์) · ผลจริงระยะ M/C | ผ่าน 1/1 · GPU จริง: validation 97.3 (+5.1 จาก Baseline) · ชุดลับรอ `hw_checker` |
-| US-21 เห็นผลแทบทันที | Should | FR-04 · FR-17 · FR-18 · BR-G5 · NFR-01 · NFR-04 | TC-G1-1 (30 ภาพ ≤ 60 วินาที) · TC-AI-1 (loadgen ออฟไลน์) | ผ่าน 2/2 · GPU จริง: `c3` p95 ≤ 1,000 ms ถึง N 192 · 10 ภาพผ่านเว็บเสร็จใน ~3.4 วินาที |
+| US-21 เห็นผลแทบทันที | Should | FR-04 · FR-17 · FR-18 · BR-G5 · NFR-01 · NFR-04 | TC-G1-1 (30 ภาพ ≤ 60 วินาที) · TC-AI-1 (loadgen ออฟไลน์) | ผ่าน 2/2 · GPU จริง: `c3` p95 ≤ 1,000 ms ถึง N 192 · 10 ภาพผ่านเว็บเสร็จใน ~3.5 วินาที |
 | US-22 ประวัติการแก้ผล | Should | FR-08 · FR-09 · BR-G8 · NFR-07 | TC-G8-2 (ประวัติการแก้ผลบนหน้ารายละเอียด) | ผ่าน 1/1 |
 | US-23 กรอบขวดบนภาพ | Could | FR-08 · BR-G12 · NFR-09 | TC-ITEM-1 (กรอบขวดบนภาพ) | ผ่าน 1/1 |
 
@@ -83,11 +83,11 @@ Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วิ�
 
 | อาการ | สาเหตุ | แก้ |
 |---|---|---|
-| `nginx -t`: `could not build map_hash, you should increase map_hash_bucket_size: 64` | key จาก `secrets.token_urlsafe(32)` ตามที่ runbook แนะนำยาว 43 ตัว ทำให้ `"Bearer <key>"` เกิน bucket 64 ไบต์ | `cluster.sh apikey` เขียน `map_hash_bucket_size 256;` ในไฟล์ key (แก้ในวันเช่า ซ้อมออฟไลน์ผ่าน 25/25 หลังแก้) |
+| `nginx -t`: `could not build map_hash, you should increase map_hash_bucket_size: 64` | key จาก `secrets.token_urlsafe(32)` ตามที่ runbook แนะนำยาว 43 ตัว ทำให้ `"Bearer <key>"` เกิน bucket 64 ไบต์ | `cluster.sh apikey` เขียน `map_hash_bucket_size 256;` ในไฟล์ key (แก้ในวันเช่า ซ้อมออฟไลน์ผ่าน 27/27 หลังแก้) |
 | ข้อเสนอที่บอก "South Carolina, US" ได้ IP ของ China Mobile | ช่อง `geolocation` ของ Vast.ai มาจากผู้ให้เช่า | ลบเครื่องนั้นทันที (ใช้ไป $0.02) แล้วตรวจตำแหน่งของ IP ก่อนเช่าเครื่องถัดไป |
 | ข้อเสนอแรกใน California เช่าไม่สำเร็จ (ค้างที่ `loading`) | เครื่องถูกคนอื่นเช่าไปก่อน | ลบแล้วเลือกเครื่องใหม่ (ใช้ไป $0.01) |
 | `gpu-failover.gif` เห็นเฉพาะ `8203` เป็น `down` | `failover.py` เริ่มช้ากว่าคำสั่ง 8 วินาที และหน้า `/telemetry` เปลี่ยนเป็น `down` เฉพาะ upstream ที่คำขอของเว็บไปชน · ดู SERVING.md หัวข้อ 5 | บันทึกตามจริง ไม่รัน Failover ซ้ำ |
-| ช่อง 1 ของ timelapse เป็นหน้า Vast.ai ที่ยังไม่ล็อกอิน | storage state ของ Vast.ai พร้อมหลังช่วง `train` และ `eval` จบแล้ว | ภาพช่องอื่นและล็อกครบ · ใช้ storage state กับวิดีโอย้อนตรวจได้ |
+| ช่อง 1 ของ timelapse ไม่มีภาพหน้า Instances ของ Vast.ai (ขึ้น `no snapshot yet`) | storage state ของ Vast.ai พร้อมหลังช่วง `train` และ `eval` จบแล้ว | ใต้ช่องยังมีบรรทัด label · จำนวน GPU · uptime · ราคาต่อชั่วโมงจาก `vastai` CLI · ช่องอื่นและล็อกครบ · storage state ใช้กับวิดีโอย้อนตรวจได้ |
 
 ## 5. สิ่งที่ยังไม่ผ่านหรือยังไม่ได้ทำ
 
@@ -97,6 +97,14 @@ Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วิ�
 | `vast_billing.csv` · `results/cost.md` | รอบิลของ Vast.ai (1–24 ชั่วโมงหลังลบเครื่อง) | ต้องทำก่อนส่ง |
 | tag และ Release `hw-final` (asset `best.pt` sha256 `feaf8f8b…` · `baseline.pt` sha256 `91ac2828…`) | ยังไม่ได้สร้าง | ต้องทำก่อนส่ง |
 | `gpu-failover.gif` เห็นกลุ่ม GPU 1 เป็น `down` เพียง 1 จาก 4 upstream | บันทึกข้อจำกัดใน SERVING.md | ยอมรับได้ · ผล Failover ตัดสินจาก `failover_timeline.json` และ `loadgen_raw.jsonl` |
+
+### ข้อคลาดเคลื่อนที่พบหลังลบเครื่อง (ไม่แก้ไฟล์ใน `results/` เพราะ sha256 ถูกบันทึกใน heartbeat แล้ว)
+
+| ไฟล์ | สิ่งที่พบ | ค่าที่ถูก |
+|---|---|---|
+| `results/train/train-config.json` (`epochs: 61`) · `model-card.json` (`best_epoch: 61`) · แถวสุดท้ายของ `val-log.csv` (epoch 61 ไม่มี `val_loss`) | `train.py` นับการวัดครั้งสุดท้ายของ Ultralytics (วัด `best.pt` ของมันเองหลังเทรนจบ) เป็น epoch ที่ 61 | เทรนจริง **60 epoch** ตามแผน (`epochs_planned: 60` · `train-log.csv` มี epoch 1–60 รวม 1,523 step) · checkpoint ที่ส่งคือ `last.pt` ของ epoch 60 |
+| `evidence/gif/gpu-e2e.gif` | หน้าผลมีแถวที่ 11 (`cooler.jpg` · item 3684) ค้างจากรอบทดสอบโหมดจำลองก่อนเช่าเครื่อง | `request_id` ของแถวนี้มาจาก NGINX ของโหมดจำลอง จึงไม่อยู่ใน `nginx_access.log` ของเครื่องที่เช่า · 10 รายการของขั้น C1 พบครบ ([E2E.md](results/deploy/E2E.md)) · อัดใหม่ไม่ได้เพราะลบเครื่องแล้ว · บทเรียน: เรียก `/api/test/reset` ก่อนสลับเป็นโหมด GPU |
+| timelapse `eval_0006.jpg` | ภาพสุดท้ายของช่วง `eval` ถูกบันทึก sha256 ใน heartbeat 61.4 วินาทีหลังเวลาในภาพ (เกิน 60 วินาที 1.4 วินาที) | ภาพถูกจับตอนเปลี่ยนช่วงเป็น `serve` ซึ่ง recorder เขียน heartbeat ทุก 60 วินาที · อีก 54 ภาพถูกบันทึกภายใน 60 วินาที |
 
 ## 6. ข้อสรุปตาม Exit Criteria
 

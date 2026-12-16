@@ -11,11 +11,13 @@ export function pageGuard(o) {
   const DOLLAR = /\$\s?-?\d[\d,]*(?:\.\d+)?/g;
   const RATE_AFTER = /^\s*\/\s*(?:hr|h|hour|mo|month|day|gb|tb)\b/i;
   const ACCOUNT_WORDS = /balance|credit|funds|wallet|remaining/i;
+  // payment-card descriptors such as "MASTERCARD ...1234" in the Billing page's invoice list
+  const CARD = /\b(?:visa|master\s?card|amex|american express|discover|jcb|union\s?pay|diners)\b[^\n]{0,24}\d{4}\b|(?:\.{2,}|\u2022{2,}|\*{2,}|x{4,})\s?\d{4}\b/i;
   const ACCOUNT_AREAS = 'header,nav,aside,[role=banner],[role=navigation],[class*="sidebar" i],[class*="topbar" i],[class*="navbar" i],[class*="appbar" i]';
   const DEFAULT_SELECTORS = ['input[type=password]', 'input[type=email]', '[class*="balance" i]', '[class*="email" i]',
     '[class*="apikey" i]', '[class*="api-key" i]', '[class*="api_key" i]'];
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
-  const counts = { email: 0, key: 0, balance: 0, input: 0 };
+  const counts = { email: 0, key: 0, balance: 0, input: 0, card: 0 };
   const top = window.top === window;
 
   const isKey = (s) => {
@@ -40,6 +42,7 @@ export function pageGuard(o) {
   const kindOf = (s, el) => {
     if (EMAIL.test(s)) return 'email';
     if (isKey(s)) return 'key';
+    if (CARD.test(s)) return 'card';
     if (hasAmount(s) && accountContext(el)) return 'balance';
     return null;
   };
@@ -178,7 +181,7 @@ export function guardOptions(cfg, extra = {}) {
 
 // Runs the check in every frame of the page; a main frame without the guard counts as a leak.
 export async function guardReport(page) {
-  const total = { blurred: { email: 0, key: 0, balance: 0, input: 0 }, leaks: [] };
+  const total = { blurred: { email: 0, key: 0, balance: 0, input: 0, card: 0 }, leaks: [] };
   for (const frame of page.frames()) {
     let r;
     try {

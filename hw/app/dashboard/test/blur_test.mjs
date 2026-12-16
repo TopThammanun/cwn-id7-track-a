@@ -53,6 +53,7 @@ await page.waitForTimeout(500);
 await expect('billing balance "$12.34"', '#billing-balance', true);
 await expect('instance charge "$2.61"', '#row-target .amount', false);
 await expect('instance row', '#row-target', false);
+await expect('card descriptor "MASTERCARD ...4242"', '#card-desc', true);
 rep = await guardReport(page);
 console.log(`${rep.leaks.length ? 'FAIL' : 'PASS'}  leak check (billing)                ${rep.leaks.length ? leakSummary(rep.leaks) : 'no unblurred e-mail/key/balance'}`);
 if (rep.leaks.length) failed += 1;

@@ -129,7 +129,7 @@ npm run snap:fixture                         # ภาพการ์ดจาก
 npm run demo                                 # http://127.0.0.1:3555/ ข้อมูลเพิ่มทุก 1 วินาที (train → eval → serve)
 npm run demo -- --demo-phase eval            # เริ่มที่ช่วง eval
 npm run capture:dry                          # 3 ภาพ → frames/ ไม่อัปโหลด
-npm run test:blur                            # 14 ข้อ: เบลออีเมล ยอด $12.34 API key / ไม่เบลอ $0.812/hr และยอดของ instance
+npm run test:blur                            # 15 ข้อ: เบลออีเมล ยอด $12.34 API key เลขท้ายบัตร / ไม่เบลอ $0.812/hr และยอดของ instance
 npm run test:backcheck                       # วิดีโอจากหน้าปลอม → out/fixture/vast_backcheck.mp4
 ```
 
@@ -160,6 +160,7 @@ npm run test:backcheck                       # วิดีโอจากหน
 ## สิ่งที่ถูกเบลอ
 
 - ข้อความที่เป็นอีเมล (รวมค่าใน `<input>`)
+- ชื่อบัตรตามด้วยเลขท้าย 4 หลัก เช่น `MASTERCARD ...1234` ในตาราง Invoices ของหน้า Billing (เพิ่มหลังพบในวิดีโอย้อนตรวจจริง)
 - ข้อความยาว ≥ 32 ตัวที่มีทั้งตัวอักษรและตัวเลข (API key ของ Vast.ai เป็น hex 64 ตัว) และ token ที่ขึ้นต้น `sk-` `ghp_` `github_pat_` `hf_`
 - ยอดเงิน `$...` ที่อยู่ใกล้คำ balance / credit / funds / wallet / remaining หรืออยู่ใน header / nav / sidebar · **ไม่เบลอ** ราคาที่ตามด้วย `/hr` และยอดของ instance ในตาราง Billing (ต้องเห็นตามข้อกำหนด)
 - `input[type=password]` `input[type=email]` และ element ที่ class มีคำว่า `balance` `email` `apikey` `api-key`

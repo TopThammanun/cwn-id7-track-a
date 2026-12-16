@@ -12,7 +12,7 @@ cd ../test/e2e && OUTPUT_DIR=test-results-bug RESULTS_FILE=results/bughunt.json 
 cd ../../app && sed -i 's/^BUG_MODE=1/BUG_MODE=0/' .env && docker compose up -d web      # คืนค่า
 ```
 
-- วันเวลา: 16 ธันวาคม 2569 ราว 15:14–15:20 UTC · commit `c1c8fca` (โค้ดเดียวกับรอบ TEST-REPORT) · รอบก่อนรีวิว D3 (11:28–11:32 UTC · commit `a7c6be7` · 49 ข้อ) ได้ผลเดียวกัน: 8 ข้อไม่ผ่าน · 3 กติกา
+- วันเวลา: 16 ธันวาคม 2569 ราว 15:14–15:20 UTC · commit `c1c8fca` (โค้ดเดียวกับรอบ TEST-REPORT) · รอบก่อนรีวิว D3 (11:28–11:32 UTC · commit `14549fc` · 49 ข้อ) ได้ผลเดียวกัน: 8 ข้อไม่ผ่าน · 3 กติกา
 - ผลดิบ: [evidence/bughunt/results.json](evidence/bughunt/results.json) · ตาราง: [evidence/bughunt/summary.md](evidence/bughunt/summary.md) · GIF ของทุกข้อที่ไม่ผ่าน: [evidence/bughunt/gif/](evidence/bughunt/gif/)
 
 ## ความโปร่งใสเรื่อง "ยังไม่เปิดดู BUGS-SECRET.md"
