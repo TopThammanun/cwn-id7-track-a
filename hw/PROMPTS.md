@@ -480,3 +480,41 @@ Integration finding from the main session (tested in Docker): with nginx `worker
 Integration finding from the main session (tested in Docker): with nginx `worker_processes auto`, `least_conn` and max_fails/fail_timeout are tracked PER WORKER unless the upstream block has a shared memory zone — 8 concurrent requests all went to the first upstream. In every nginx*.conf you write (c1, c2, c3), put `zone ai_backend 64k;` (any name) as the first line inside the `upstream { }` block. No reply needed; just include it.
 ````
 
+## 16. ระยะ M · C · E บน GPU จริง และการตรวจจำลองก่อนส่ง (คำสั่งของพนักงาน · 16–17 ธันวาคม 2569)
+
+งานช่วงนี้ทำโดย session หลัก (yolo1 · Claude Code) ตาม runbook [`app/ai/README.md`](app/ai/README.md) และ [`app/dashboard/README.md`](app/dashboard/README.md) ไม่มีพรอมต์ถึง agent อื่นนอกจากผู้ตรวจจำลอง 2 ตัวในข้อสุดท้าย · ค่า key และ token ไม่อยู่ในไฟล์นี้ (พนักงานใส่ในไฟล์นอก repository) · คำตอบของ AI: [`results/answers/14-claude-gpu-run-and-closing.md`](results/answers/14-claude-gpu-run-and-closing.md)
+
+````text
+เพิ่ม credit ให้ละทำเลย เเต่อาจารย์บอกว่าให้หลีกเลี่ยงเครื่องจากจีน
+````
+
+````text
+เเปลไทยหน่อยต้องการอะไรนะ
+````
+
+````text
+เปิดหน้าอีกทีเผลอปิดไป
+````
+
+````text
+ROBOFLOW_API_KEY หาจากไหน
+````
+
+````text
+(พนักงานส่งพาธของไฟล์ key บนเครื่องตัวเอง · ไม่แสดงพาธและค่า)
+````
+
+````text
+ต้อง login vast.ai ให้ที่ไหน
+````
+
+````text
+login ให้เเล้ว
+````
+
+````text
+ลองจำลองเปป็นอาจารย์ที่ใช้ claude ตรวจการบ้านนี้ให้หน่อยว่าจะให้คะเเนนกี่คะเเนน เป้าหมายคืออยากได้ 10/10
+````
+
+พรอมต์ถึงผู้ตรวจจำลอง (Claude sub-agent ที่ไม่เห็นบทสนทนาเดิม · อ่านอย่างเดียว) ของแทร็ก A · CoolerCheck: ให้ตรวจ repository นี้ตามเกณฑ์คะแนนของโจทย์กลางเฉพาะแถวที่ "ดูด้วยตา" (A1–A4 · B1–B3b · M1a · M4c · C1b · C5 · D1–D5b · E1c · E3a · E3b) ตรวจตารางการหักคะแนน ไฟล์ที่ขาด และตัวเลขในเอกสารเทียบกับไฟล์ผลดิบ แล้วรายงานเป็นตาราง แถว · คะแนนเต็ม · คะแนนที่ให้ · หลักฐาน · สิ่งที่ต้องแก้
+

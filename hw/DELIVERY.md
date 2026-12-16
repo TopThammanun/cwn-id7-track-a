@@ -6,8 +6,8 @@
 
 - **ส่งมอบแล้ว (ทดสอบผ่าน):** เว็บโหมดจำลองครบตาม "ข้อกำหนดของเว็บเพื่อการตรวจ" · เปิดด้วย 3 คำสั่งจาก clone ใหม่ได้ `/api/health` ใน 91 วินาที · Playwright **50/50 ผ่าน** (รวม Test Case ขั้นต่ำของโจทย์ 20/20) พร้อม GIF ทุกข้อ · โหมด `BUG_MODE=1` ถูกชุดทดสอบจับได้ 3 กติกาจาก 3 (R1 · R4 · G3) · unit test ของเว็บ 72/72 (กติกา + G5 timeout) · ซ้อมสคริปต์ฝั่ง GPU แบบออฟไลน์ 27/27
 - **รันบน GPU จริงแล้ว (16 ธ.ค. 2569 18:55–20:14 UTC · Vast.ai `66270016` · 2× RTX 3090 · Adelaide, Australia):** เทรน YOLO11s 60 epoch ใน 15.9 นาที · validation `status_agreement` **97.3** (Baseline epoch 3 = 92.2 · +5.1) · ชุดวัดผลลับตอบครบ 200/200 ทั้ง 2 โมเดล ไม่มี error · ความจุ `c1` 64 · `c2` 96 · `c3` **192** คนพร้อมกันภายใต้ SLO · Failover **ผ่าน** (error ทุกช่วง = 0) · `selfcheck.py` PASS · ต่อเว็บโหมด GPU ส่ง 10 รายการแรกของ `ORDER` ได้สถานะครบ · GIF ฉาก GPU 3 ไฟล์ · หลักฐานสดใน `evidence-live` 652 heartbeat · timelapse · วิดีโอย้อนตรวจ · sha256 ของไฟล์ผลและ weights ตรงกับ heartbeat ล่าสุด
-- **ยังค้าง:** `vast_billing.csv` (ออกหลังลบเครื่อง 1–24 ชั่วโมง) · `results/cost.md` · tag และ Release `hw-final`
-- **ข้อสรุป:** เว็บและชุดทดสอบ **ส่งมอบได้** ตาม Exit Criteria ทั้ง 6 ข้อของ Test Plan · NFR ด้านคุณภาพโมเดล (บน validation) และ Serving **ผ่านตามข้อมูลจริงบน GPU** (หัวข้อ 4) · ค่าบนชุดวัดผลลับรอ `hw_checker` · ส่งมอบทั้งระบบได้เมื่อปิดงานหัวข้อ 5 ครบ
+- **ปิดงานแล้ว:** `vast_billing.csv` (ส่งออก 1 ชั่วโมงหลังลบเครื่อง) · [`results/cost.md`](results/cost.md) ยอดรวมของเครื่องที่ใช้ทำงาน $0.700 · tag และ Release `hw-final` (asset `best.pt` sha256 `feaf8f8b…` · `baseline.pt` sha256 `91ac2828…`)
+- **ข้อสรุป:** เว็บและชุดทดสอบ **ส่งมอบได้** ตาม Exit Criteria ทั้ง 6 ข้อของ Test Plan · NFR ด้านคุณภาพโมเดล (บน validation) และ Serving **ผ่านตามข้อมูลจริงบน GPU** (หัวข้อ 4) · ค่าบนชุดวัดผลลับรอ `hw_checker` · งานปิดครบตามขั้นที่ 7 ของระบบหลักฐาน **ส่งมอบทั้งระบบได้**
 
 ## 2. ตาราง User Story → Requirement → Test Case → ผล
 
@@ -94,8 +94,9 @@ Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วิ�
 | เรื่อง | สถานะ | ผลต่อการส่งมอบ |
 |---|---|---|
 | ค่าตัวชี้วัดบนชุดวัดผลลับ | รอ `hw_checker` (เราไม่มีเฉลย) · validation ผ่านเกณฑ์ | ไม่ขวางการส่งมอบ |
-| `vast_billing.csv` · `results/cost.md` | รอบิลของ Vast.ai (1–24 ชั่วโมงหลังลบเครื่อง) | ต้องทำก่อนส่ง |
-| tag และ Release `hw-final` (asset `best.pt` sha256 `feaf8f8b…` · `baseline.pt` sha256 `91ac2828…`) | ยังไม่ได้สร้าง | ต้องทำก่อนส่ง |
+| `vast_billing.csv` · `results/cost.md` | เสร็จ · ยอดรวมใน `cost.md` คือผลบวกของแถวของ instance ใน `vast_billing.csv` ($0.700) | — |
+| tag และ Release `hw-final` (asset `best.pt` sha256 `feaf8f8b…` · `baseline.pt` sha256 `91ac2828…`) | สร้างแล้ว · sha256 ของ asset ตรงกับ `model-card.json` และกับ heartbeat ก่อนช่วง `teardown` | — |
+| `submission.json` ช่อง `hw_final_commit` | commit ใส่รหัสของตัวเองไม่ได้ จึงใส่รหัสของ commit ก่อนหน้า 1 ขั้น (commit ที่ติด tag ต่างจาก commit นั้นเฉพาะไฟล์ `submission.json`) · รหัสของ commit ที่ติด tag ส่งทาง Google Form | ผู้ตรวจยึด commit ของ tag `hw-final` |
 | `gpu-failover.gif` เห็นกลุ่ม GPU 1 เป็น `down` เพียง 1 จาก 4 upstream | บันทึกข้อจำกัดใน SERVING.md | ยอมรับได้ · ผล Failover ตัดสินจาก `failover_timeline.json` และ `loadgen_raw.jsonl` |
 
 ### ข้อคลาดเคลื่อนที่พบหลังลบเครื่อง (ไม่แก้ไฟล์ใน `results/` เพราะ sha256 ถูกบันทึกใน heartbeat แล้ว)
@@ -117,4 +118,4 @@ Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วิ�
 | EC-5 | 30 รายการ ≤ 60 วินาที · health ≤ 600 วินาทีจาก clone ใหม่ | ✅ TC-G1-1 · 91 วินาที |
 | EC-6 | unit test ของเว็บผ่านทั้งหมด | ✅ 72/72 |
 
-**ส่งมอบเว็บโหมดจำลองได้** (ผ่าน Exit Criteria ครบ ไม่ขัดกับผลใน TEST-REPORT) · ระยะ M และ C ทำบน GPU จริงครบและผ่านเกณฑ์ที่ตรวจเองได้ (หัวข้อ 4) · **ส่งมอบทั้งระบบเมื่อปิดงานในหัวข้อ 5 ครบ**
+**ส่งมอบเว็บโหมดจำลองได้** (ผ่าน Exit Criteria ครบ ไม่ขัดกับผลใน TEST-REPORT) · ระยะ M และ C ทำบน GPU จริงครบและผ่านเกณฑ์ที่ตรวจเองได้ (หัวข้อ 4) · **ส่งมอบทั้งระบบได้** (สิ่งที่ยังรอคือค่าบนชุดวัดผลลับจาก `hw_checker` เท่านั้น)

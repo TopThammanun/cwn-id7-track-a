@@ -197,8 +197,13 @@ async function exportBilling() {
   const page = await ctx.newPage();
   await open(page, billingUrl);
   const dl = page.waitForEvent('download', { timeout: fixture ? 5000 : 180000 });
-  const btn = page.getByRole('button', { name: /csv|export|download/i }).first();
-  if (await btn.count()) await btn.click().catch(() => {});
+  // Vast.ai (Dec 2026): "Export All" of the Transaction History opens a menu with "Export CSV" / "Export PDF"
+  const btn = page.locator('[data-testid="charges-export-all-button"]').or(page.getByRole('button', { name: /csv|export|download/i })).first();
+  if (await btn.count()) {
+    await btn.click().catch(() => {});
+    const item = page.getByRole('menuitem', { name: /csv/i }).first();
+    if (await item.waitFor({ timeout: 3000 }).then(() => true, () => false)) await item.click().catch(() => {});
+  }
   else log('no CSV/Export button found automatically: click the billing CSV download in the browser window (waiting 3 min)');
   let download;
   try { download = await dl; } catch {
