@@ -66,7 +66,6 @@
 | หลักฐานสด branch `evidence-live` (heartbeat · timelapse · วิดีโอย้อนตรวจ · บิล) | มีเฉพาะ `evidence/live/TAG` | ต้องทำในวันเช่า |
 | `hw/results/train/` `quality/*predictions.jsonl` `serving/` `deploy/E2E.md` `cost.md` · GIF ฉาก GPU 3 ไฟล์ | ยังไม่มี | ต้องทำในวันเช่า |
 | tag และ Release `hw-final` | ยังไม่ได้สร้าง (สร้างหลังได้ผล GPU และ weights) | ต้องทำก่อนส่ง |
-| รหัสพนักงานใน `README.md` และ `submission.json` | ยังเป็นช่องว่าง `<รหัสพนักงาน>` | ต้องกรอกก่อนส่ง |
 
 ## 6. ข้อสรุปตาม Exit Criteria
 
