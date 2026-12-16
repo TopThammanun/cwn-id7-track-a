@@ -10,14 +10,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const user = await requireApi(["reviewer"]);
   if (user instanceof NextResponse) return user;
   const { id } = await ctx.params;
-  let body: { status?: string; reason?: string };
+  let body: { status?: unknown; reason?: unknown };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "ข้อมูลไม่ถูกต้อง" }, { status: 400 });
   }
-  const status = String(body.status ?? "") as FinalStatus;
-  const reason = String(body.reason ?? "");
+  if (!body || typeof body !== "object" || typeof body.status !== "string" || typeof body.reason !== "string") {
+    return NextResponse.json({ error: "status และ reason ต้องเป็นข้อความ" }, { status: 400 });
+  }
+  const status = body.status as FinalStatus;
+  const reason = body.reason;
   if (!FINAL_STATUSES.includes(status)) {
     return NextResponse.json({ error: "สถานะใหม่ต้องเป็น OK · WARN · ALERT · INVALID" }, { status: 400 });
   }

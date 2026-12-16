@@ -35,3 +35,7 @@ hw/results/train/weights/
 hw/test/e2e/test-results/
 hw/test/e2e/playwright-report/
 hw/test/e2e/.cache/
+
+# build caches
+*.tsbuildinfo
+.pytest_cache/

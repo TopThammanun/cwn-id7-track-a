@@ -11,6 +11,8 @@ interface Picked {
   filename: string;
   urgent: boolean;
   seq: string;
+  attempts: number;
+  gen?: number;
 }
 
 const g = globalThis as unknown as { __hwDispatcherStarted?: boolean };
@@ -24,36 +26,45 @@ export async function pickNext(): Promise<Picked | null> {
     );
     if (st.rows[0]?.paused) return null;
     const streak = st.rows[0]?.urgent_streak ?? 0;
-    const next = async (urgent: boolean) =>
-      (
-        await c.query<{ id: string }>(
-          `SELECT id FROM items WHERE status = 'QUEUED' AND urgent = $1 ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`,
-          [urgent],
-        )
-      ).rows[0]?.id;
-    const urgentId = await next(true);
-    const normalId = await next(false);
+    // oldest urgent and oldest normal item, read in ONE snapshot
+    const heads = await c.query<{ id: string; urgent: boolean }>(
+      "SELECT DISTINCT ON (urgent) id, urgent FROM items WHERE status = 'QUEUED' ORDER BY urgent, id",
+    );
+    const urgentId = heads.rows.find((r) => r.urgent)?.id;
+    const normalId = heads.rows.find((r) => !r.urgent)?.id;
     if (!urgentId && !normalId) return null;
     // G4: urgent first, but at most 4 urgent in a row while a normal item is waiting
     const takeUrgent = !!urgentId && (streak < MAX_URGENT_STREAK || !normalId);
     const id = takeUrgent ? urgentId! : normalId!;
-    const seqRow = await c.query<{ seq_counter: string }>(
-      "UPDATE dispatcher_state SET seq_counter = seq_counter + 1, urgent_streak = $1 WHERE id = 1 RETURNING seq_counter",
-      [takeUrgent ? streak + 1 : 0],
+    const locked = await c.query<{ seq: string | null }>(
+      "SELECT seq FROM items WHERE id = $1 AND status = 'QUEUED' FOR UPDATE SKIP LOCKED",
+      [id],
     );
+    if (!locked.rows[0]) return null;
+    let seq = locked.rows[0].seq;
+    if (seq === null) {
+      // data-seq = order of the FIRST pick; a requeued item keeps its number
+      const r = await c.query<{ seq_counter: string }>(
+        "UPDATE dispatcher_state SET seq_counter = seq_counter + 1, urgent_streak = $1 WHERE id = 1 RETURNING seq_counter",
+        [takeUrgent ? streak + 1 : 0],
+      );
+      seq = r.rows[0].seq_counter;
+    }
     const item = await c.query<Picked>(
-      `UPDATE items SET status = 'PROCESSING', seq = COALESCE(seq, $2), picked_at = now()
-        WHERE id = $1 RETURNING id, filename, urgent, seq`,
-      [id, seqRow.rows[0].seq_counter],
+      `UPDATE items SET status = 'PROCESSING', seq = $2, picked_at = now()
+        WHERE id = $1 RETURNING id, filename, urgent, seq, attempts`,
+      [id, seq],
     );
-    return item.rows[0] ?? null;
+    // generation read while holding the dispatcher_state lock: a reset bumps it under the same lock
+    return item.rows[0] ? { ...item.rows[0], gen: generation() } : null;
   });
 }
 
 export async function processItem(item: Picked): Promise<void> {
-  const gen = generation();
-  let lastError = "unknown error";
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+  const gen = item.gen ?? generation();
+  let lastError = `interrupted after ${item.attempts} attempts`;
+  // G5 budget counts attempts made before a restart too (attempts is stored before each call)
+  for (let attempt = item.attempts + 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
     await q("UPDATE items SET attempts = $2 WHERE id = $1", [item.id, attempt]);
     const r = await detect(item.id, item.filename, attempt);
     await recordUpstream(r.upstream, r.httpStatus, gen);
@@ -118,7 +129,7 @@ async function worker(n: number): Promise<void> {
 export function startDispatcher(): void {
   if (g.__hwDispatcherStarted) return;
   g.__hwDispatcherStarted = true;
-  const n = Math.max(1, Number(process.env.DISPATCH_CONCURRENCY || 8));
+  const n = Math.max(1, Number(process.env.DISPATCH_CONCURRENCY || 16));
   console.log(`[dispatcher] starting ${n} workers -> ${process.env.AI_BASE_URL} (AI_MODE=${process.env.AI_MODE})`);
   // items left PROCESSING by a previous web process go back to the Outbox (seq is kept)
   void q("UPDATE items SET status = 'QUEUED' WHERE status = 'PROCESSING'")

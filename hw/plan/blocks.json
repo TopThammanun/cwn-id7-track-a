@@ -1,0 +1,140 @@
+{
+  "goal": "สร้างระบบ CoolerCheck (แทร็ก A ข้อ 10 · ป้ายเครื่อง hw-7a-u59f6q) ครบ: เว็บ Next.js + PostgreSQL Outbox + Dispatcher + โหมดจำลอง NGINX least_conn/mock-ai พอร์ต 3430 ตามข้อกำหนดของเว็บเพื่อการตรวจ, ชุดเทรน YOLO11s (ไม่เกิน 60 นาที, baseline = epoch 3), Serving FastAPI Micro-batching (8101-8104 / 8201-8204) + NGINX c1/c2/c3, สคริปต์วัดผล/loadgen/failover และ Live Training Dashboard",
+  "name": "coolercheck",
+  "blocks": [
+    {
+      "id": "B01",
+      "title": "โครงโปรเจกต์ docker compose · .env.example · Next.js",
+      "size": "M",
+      "depends_on": [],
+      "skill": "yolo",
+      "difficulty": 3,
+      "output": "docker-compose.yml",
+      "done": "docker-compose.yml มี 5 service ชื่อ web db nginx mock-ai-0 mock-ai-1 · web พอร์ต 3430 · .env.example เป็นโหมดจำลอง (AI_MODE=mock ENABLE_TEST_API=1 TEST_KEY=hw-test-key BUG_MODE=0 MOCK_DELAY_MS=200 STUDENT_TAG=hw-7a-u59f6q)",
+      "detail": "อ้างอิง hw/docs/DESIGN.md และสัญญากลางของทีม (CONTRACT.md) · mock-ai ใช้ network ของ nginx เพื่อให้ upstream เป็น 127.0.0.1:8101/8201 เหมือนเครื่องที่เช่า"
+    },
+    {
+      "id": "B02",
+      "title": "mock-ai และ NGINX โหมดจำลอง",
+      "size": "S",
+      "depends_on": ["B01"],
+      "skill": "yolo",
+      "difficulty": 2,
+      "output": "nginx/templates/default.conf.template",
+      "done": "NGINX least_conn + zone + max_fails=1 fail_timeout=10s + log_format hw (ป้าย hw-7a-u59f6q) + X-Upstream/X-Request-Id · mock-ai ตอบ /v1/detect ตามชื่อไฟล์ a<c>_f<f>_s<s> · poison/fail2 ตาม X-Attempt"
+    },
+    {
+      "id": "B03",
+      "title": "Schema PostgreSQL · migrate · seed 4 บัญชี",
+      "size": "S",
+      "depends_on": ["B01"],
+      "skill": "yolo",
+      "difficulty": 2,
+      "output": "web/db/schema.sql",
+      "done": "schema.sql idempotent ครบ users sessions batches items(Outbox) item_blobs overrides dispatcher_state upstream_stats · start.mjs seed staff1 staff2 reviewer1 admin1 รหัส Hw-test-pass"
+    },
+    {
+      "id": "B04",
+      "title": "กติกา R1–R4 · G1–G12 · BUG_MODE (Claude เขียน Codex ตรวจ)",
+      "size": "M",
+      "depends_on": ["B01"],
+      "skill": "review",
+      "worker": "yolo",
+      "max_rounds": 2,
+      "difficulty": 3,
+      "output": "web/lib/rules.ts",
+      "done": "R1–R4 + G7 ตรงตารางค่าขอบทุกจุดเมื่อ BUG_MODE=0 · G2 G3 G6 G8 G9 G10 เป็นฟังก์ชันเดียวที่ทุกส่วนใช้ · BUG_MODE=1 ผิดเฉพาะ 3 จุดใน BUGS-SECRET.md · ผู้ตรวจตอบ APPROVED"
+    },
+    {
+      "id": "B05",
+      "title": "Dispatcher Outbox (G4 4:1 · G5 3 ครั้ง · G6 429) + telemetry",
+      "size": "L",
+      "depends_on": ["B03", "B04"],
+      "skill": "yolo",
+      "difficulty": 4,
+      "output": "web/lib/dispatcher.ts",
+      "done": "picker ใช้ FOR UPDATE SKIP LOCKED + urgent_streak · data-seq = ลำดับหยิบครั้งแรก · ลองซ้ำ inline ไม่เกิน 3 ครั้ง (X-Attempt) แล้ว ERROR · บันทึก X-Upstream ลง upstream_stats"
+    },
+    {
+      "id": "B06",
+      "title": "หน้าเว็บและ API ครบ data-testid + build-stamp",
+      "size": "L",
+      "depends_on": ["B03", "B04"],
+      "skill": "yolo",
+      "difficulty": 3,
+      "output": "web/components/ResultsTable.tsx",
+      "done": "หน้า /login /submit /results /items/<id> /report /telemetry และ API ทดสอบ reset/dispatcher มี data-testid และแอตทริบิวต์ครบตาม README · สิทธิ์ G12 · CSV G11"
+    },
+    {
+      "id": "B07",
+      "title": "Unit test ของ rules.ts",
+      "size": "S",
+      "depends_on": ["B04"],
+      "skill": "cyolo",
+      "difficulty": 2,
+      "output": "web/tests/rules.test.ts",
+      "done": "node --test ผ่านทุกข้อ · ครอบค่าขอบ R1–R4 G7 G2 G3 G6 G8 G9 G10 และยืนยันว่า BUG_MODE=1 พลิกเฉพาะ 3 จุด"
+    },
+    {
+      "id": "B08",
+      "title": "ตัดสิน imgsz · epochs · batch ภายใต้เพดาน 60 นาที",
+      "size": "S",
+      "depends_on": [],
+      "skill": "debate",
+      "difficulty": 3,
+      "output": "ai/train/DECISION.md",
+      "done": "เลือก imgsz epochs batch ค่าเดียวพร้อมเหตุผล ≥ 2 ข้อที่อ้างขนาดภาพ 1920×1080 จำนวนภาพ 1,547 และเพดานเวลา"
+    },
+    {
+      "id": "B09",
+      "title": "สคริปต์เทรน YOLO11s · split · baseline epoch 3 · เลือก conf_threshold",
+      "size": "L",
+      "depends_on": ["B08"],
+      "skill": "yolo",
+      "difficulty": 4,
+      "output": "ai/train/train.py",
+      "done": "prepare_data.py สร้าง split.json 1547/486 · train.py เขียน train-log.csv ทุก step และ val-log.csv ทุก epoch · หยุดเองก่อน 55 นาทีโดยไม่ใช้ time= · baseline.pt หลัง epoch 3 · select_threshold.py ใช้ validation เท่านั้น"
+    },
+    {
+      "id": "B10",
+      "title": "Serving FastAPI Micro-batching + cluster.sh + NGINX c1/c2/c3",
+      "size": "M",
+      "depends_on": ["B02"],
+      "skill": "yolo",
+      "difficulty": 3,
+      "output": "ai/serve/server.py",
+      "done": "server.py ตอบ /v1/detect ตามสัญญาเดียวกับ mock · cluster.sh เปิด c1 c2 c3 สลับ baseline/trained และ stop-gpu1 · nginx*.conf ผ่าน nginx -t ไม่มี key จริง"
+    },
+    {
+      "id": "B11",
+      "title": "วัดผลชุดลับ · validation · loadgen · failover · summary.json",
+      "size": "L",
+      "depends_on": ["B10"],
+      "skill": "yolo",
+      "difficulty": 4,
+      "output": "ai/loadgen/loadgen.py",
+      "done": "eval_hidden.py ส่งตาม ORDER 4 คำขอพร้อมกันผ่าน NGINX · loadgen.py ไล่ขั้น N ตามกติกาหยุด · summary.py ตรงนิยาม hw_checker · failover.py หยุดกลุ่ม GPU 1 ที่วินาที 30 · ซ้อมกับ server ปลอมผ่าน"
+    },
+    {
+      "id": "B12",
+      "title": "Live Training Dashboard + จับ timelapse + วิดีโอย้อนตรวจ",
+      "size": "M",
+      "depends_on": [],
+      "skill": "yolo",
+      "difficulty": 3,
+      "output": "dashboard/server.mjs",
+      "done": "หน้า 1280×720 4 ช่อง + มุมจอ UTC nonce sha phase · capture.mjs ทุก 20 วินาที JPEG q70 ≤ 150 KB · blur อีเมล ยอดเงิน key ผ่านการทดสอบ"
+    },
+    {
+      "id": "B13",
+      "title": "รวมระบบและทดสอบ (compose up · smoke · Playwright)",
+      "size": "M",
+      "depends_on": ["B02", "B05", "B06", "B07", "B09", "B11", "B12"],
+      "skill": "yolo",
+      "difficulty": 3,
+      "exclusive": true,
+      "output": "SMOKE.md",
+      "done": "cp .env.example .env && docker compose up -d --build ได้ /api/health = ok · ชุด 30 ภาพได้สถานะครบใน 60 วินาที · Playwright ทุก TC ผ่านในโหมดจำลอง"
+    }
+  ]
+}

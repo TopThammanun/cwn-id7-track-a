@@ -3,6 +3,7 @@
 #   -> http://127.0.0.1:3430  (GET /api/health = {"status":"ok"})
 # services: web (Next.js + Dispatcher ใน process เดียวกัน) · db · nginx · mock-ai-0 · mock-ai-1
 # mock-ai-* ใช้ network ของ nginx จึงเห็นกันที่ 127.0.0.1:8101 / 127.0.0.1:8201 เหมือนเครื่องที่เช่า
+# (ถ้า restart nginx ให้ recreate mock-ai-0 และ mock-ai-1 ด้วย: docker compose up -d --force-recreate nginx mock-ai-0 mock-ai-1)
 
 name: coolercheck
 
@@ -57,7 +58,7 @@ services:
   web:
     build: ./web
     ports:
-      - "127.0.0.1:3430:3430"
+      - "127.0.0.1:${WEB_PORT:-3430}:3430"
     environment:
       DATABASE_URL: postgresql://coolercheck:${POSTGRES_PASSWORD:-hw-local-db}@db:5432/coolercheck
       AI_MODE: ${AI_MODE:-mock}
@@ -69,7 +70,7 @@ services:
       BUG_MODE: ${BUG_MODE:-0}
       STUDENT_TAG: ${STUDENT_TAG:-hw-7a-u59f6q}
       VAST_INSTANCE_ID: ${VAST_INSTANCE_ID:-}
-      DISPATCH_CONCURRENCY: ${DISPATCH_CONCURRENCY:-8}
+      DISPATCH_CONCURRENCY: ${DISPATCH_CONCURRENCY:-16}
       GIT_DIR_MOUNT: /repo-git
       TZ: Asia/Bangkok
     volumes:

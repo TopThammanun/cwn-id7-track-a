@@ -89,3 +89,4 @@ CREATE TABLE IF NOT EXISTS upstream_stats (
   last_fail_at timestamptz NULL,
   last_result  text NULL
 );
+ALTER TABLE upstream_stats ADD COLUMN IF NOT EXISTS last_resp_at timestamptz NULL;

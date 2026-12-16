@@ -20,8 +20,11 @@ export function todayBangkok(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 }
 
+/** YYYY-MM-DD that is a real calendar day (2026-02-30 is not). */
 export function validDate(s: string | null): string | null {
-  return s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
 }
 
 /** G9–G10 per unit for one Bangkok day, using the status after overrides. */

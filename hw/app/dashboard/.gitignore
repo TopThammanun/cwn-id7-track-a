@@ -1,0 +1,16 @@
+# local config and secrets (the Vast.ai storage state must live OUTSIDE the repository anyway)
+.env
+.env.*
+!.env.example
+*storage-state*.json
+*storageState*.json
+*vast-state*.json
+*.storage.json
+
+# dependencies and generated output
+node_modules/
+frames/
+shots/
+out/
+*.webm
+*.tmp

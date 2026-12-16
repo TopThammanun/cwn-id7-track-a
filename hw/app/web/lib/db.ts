@@ -4,7 +4,7 @@ const g = globalThis as unknown as { __hwPool?: Pool };
 
 export function pool(): Pool {
   if (!g.__hwPool) {
-    g.__hwPool = new Pool({ connectionString: process.env.DATABASE_URL, max: 24 });
+    g.__hwPool = new Pool({ connectionString: process.env.DATABASE_URL, max: 40 });
     g.__hwPool.on("error", (err) => console.error("[db] idle client error", err.message));
   }
   return g.__hwPool;

@@ -1,0 +1,9 @@
+# GPU box only (image pytorch/pytorch:2.8.0-cuda12.8-cudnn9-runtime, Python 3.11).
+# torch / torchvision come from the image; do not reinstall them.
+# System packages first: apt-get install -y git nginx curl procps tmux unzip libgl1 libglib2.0-0
+ultralytics==8.4.216          # same version as the course labs on Vast.ai (trainer hooks verified)
+roboflow>=1.1,<2              # dataset download (ROBOFLOW_API_KEY from the shell)
+fastapi==0.165.0
+uvicorn==0.54.0
+pyyaml>=6
+matplotlib>=3.7

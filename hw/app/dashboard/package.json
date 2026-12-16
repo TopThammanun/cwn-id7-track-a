@@ -1,0 +1,27 @@
+{
+  "name": "hw-live-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Live Training Dashboard, 20 s timelapse capture and Vast.ai back-check video for the CWN final homework (runs on the student's machine)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dashboard": "node server.mjs",
+    "demo": "node server.mjs --demo",
+    "snap": "node vast_snap.mjs",
+    "snap:fixture": "node vast_snap.mjs --fixture --once",
+    "capture": "node capture.mjs",
+    "capture:dry": "node capture.mjs --no-upload --count 3",
+    "backcheck": "node backcheck.mjs",
+    "backcheck:preview": "node backcheck.mjs --preview",
+    "billing": "node backcheck.mjs --export-billing",
+    "test:blur": "node test/blur_test.mjs",
+    "test:backcheck": "node backcheck.mjs --fixture --out out/fixture",
+    "demo:data": "node demo/make_demo_box.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}

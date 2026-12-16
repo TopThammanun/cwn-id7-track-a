@@ -9,10 +9,12 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const denied = testGuard(req);
   if (denied) return denied;
-  bumpGeneration();
   await tx(async (c) => {
     await c.query("SELECT pg_advisory_xact_lock(42)");
-    await c.query("TRUNCATE overrides, item_blobs, items, batches, upstream_stats");
+    // lock order dispatcher_state -> items -> overrides, the same as the picker and the override API
+    await c.query("SELECT 1 FROM dispatcher_state WHERE id = 1 FOR UPDATE");
+    bumpGeneration(); // pickers are blocked now: everything picked before carries the old generation
+    await c.query("TRUNCATE items, batches, overrides, item_blobs, upstream_stats");
     await c.query("UPDATE dispatcher_state SET paused = false, seq_counter = 0, urgent_streak = 0 WHERE id = 1");
   });
   return NextResponse.json({ ok: true });

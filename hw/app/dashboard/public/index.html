@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live Training Dashboard</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="hl">
+    <span id="tag" class="tag">-</span>
+    <span id="phase" class="phase">phase -</span>
+    <span id="track" class="muted"></span>
+    <span id="demo" class="demo" hidden>DEMO DATA</span>
+  </div>
+  <div class="hr">
+    <div id="clock" class="clock">-</div>
+    <div id="sub" class="sub">-</div>
+  </div>
+</header>
+<main>
+  <section class="panel" id="p1">
+    <div class="ph"><h2>Vast.ai &middot; Instances</h2><span id="p1cap" class="cap"></span></div>
+    <div class="shot"><img id="vastimg" alt=""><div id="vastmsg" class="msg"></div></div>
+    <div id="vastinfo" class="info"></div>
+  </section>
+  <section class="panel" id="p2">
+    <div class="ph"><h2>nvidia-smi</h2><span id="p2cap" class="cap"></span></div>
+    <div id="gpus"></div>
+  </section>
+  <section class="panel" id="p3">
+    <div class="ph"><h2>Training &middot; train-log.csv &middot; val-log.csv</h2><span id="p3cap" class="cap"></span></div>
+    <div class="charts"><svg id="lossChart"></svg><svg id="metricChart"></svg></div>
+    <div id="trainlast" class="kv mono"></div>
+    <div id="vallast" class="kv mono"></div>
+  </section>
+  <section class="panel" id="p4">
+    <div class="ph"><h2>Eval progress</h2><span id="p4cap" class="cap"></span></div>
+    <div id="evals"></div>
+    <div class="tailh">tail train-log.csv</div>
+    <pre id="tail" class="tail mono"></pre>
+  </section>
+</main>
+<footer>
+  <span id="frame">frame -</span>
+  <span id="conn"></span>
+  <span id="foot2"></span>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

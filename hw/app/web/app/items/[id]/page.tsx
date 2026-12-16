@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth";
 import { q } from "@/lib/db";
-import { getItem } from "@/lib/items";
+import { getItem, itemExists } from "@/lib/items";
 import type { Box } from "@/lib/rules";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const user = await requirePage(["staff", "reviewer"]);
   const { id } = await params;
   const item = await getItem(user, id);
-  if (!item) notFound();
+  if (!item) {
+    if (await itemExists(id)) redirect("/login?denied=1"); // G12: another unit's item
+    notFound();
+  }
   const [extra] = await q<{ raw: { boxes: Box[]; conf_threshold: number } | null }>("SELECT raw FROM items WHERE id = $1", [id]);
   const history = await q<{ from: string; to: string; reason: string; username: string; at: string }>(
     `SELECT from_status AS "from", to_status AS "to", reason, username,

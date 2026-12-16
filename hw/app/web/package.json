@@ -6,7 +6,8 @@
     "dev": "next dev -p 3430",
     "build": "next build",
     "start": "node start.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --experimental-strip-types --test tests/rules.test.ts"
   },
   "dependencies": {
     "next": "15.5.29",

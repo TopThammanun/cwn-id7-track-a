@@ -72,11 +72,15 @@ export function evaluate(c: Counts, bug = bugMode()): { status: FinalStatus; rea
   return { status, reasons };
 }
 
-/** G2: JPG or PNG (by extension, falling back to the browser MIME type), at most 5 MiB. */
+/** G2: JPG or PNG (by extension, falling back to the browser MIME type), not empty, at most 5 MiB. */
 export function imageProblem(name: string, size: number, mime: string): string | null {
   const ext = name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
-  const okType = ext ? ["jpg", "jpeg", "png"].includes(ext) : ["image/jpeg", "image/png"].includes(mime);
+  const okMime = ["image/jpeg", "image/pjpeg", "image/png"].includes(mime);
+  // a browser MIME that names another type wins over the name (e.g. a GIF or text file renamed to .jpg)
+  const otherType = mime !== "" && mime !== "application/octet-stream" && !okMime;
+  const okType = !otherType && (ext ? ["jpg", "jpeg", "png"].includes(ext) : okMime);
   if (!okType) return `ไฟล์ ${name} ไม่ใช่ JPG หรือ PNG`;
+  if (size === 0) return `ไฟล์ ${name} ว่าง (0 ไบต์)`;
   if (size > MAX_IMAGE_BYTES) return `ไฟล์ ${name} ใหญ่เกิน 5 MB (${size} ไบต์)`;
   return null;
 }

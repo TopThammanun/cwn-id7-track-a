@@ -1,0 +1,15 @@
+{
+  "name": "coolercheck-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:bughunt": "playwright test --reporter=list,json",
+    "gifs": "node scripts/make-gifs.mjs",
+    "summary": "node scripts/summary.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

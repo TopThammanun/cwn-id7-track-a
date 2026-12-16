@@ -32,6 +32,11 @@ export async function listItems(user: SessionUser, limit = 2000): Promise<ItemRo
   return q<ItemRow>(`SELECT ${COLUMNS} FROM items WHERE unit = $1 ORDER BY id DESC LIMIT $2`, [user.unit, limit]);
 }
 
+export async function itemExists(id: string): Promise<boolean> {
+  if (!/^\d+$/.test(id)) return false;
+  return (await q("SELECT 1 FROM items WHERE id = $1", [id])).length > 0;
+}
+
 export async function getItem(user: SessionUser, id: string): Promise<ItemRow | null> {
   if (!/^\d+$/.test(id)) return null;
   const rows = await q<ItemRow>(`SELECT ${COLUMNS} FROM items WHERE id = $1`, [id]);

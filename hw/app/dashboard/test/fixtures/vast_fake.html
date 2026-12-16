@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FAKE Vast.ai console (test fixture)</title>
+<style>
+  body { margin: 0; font: 14px/1.4 Arial, sans-serif; background: #f4f6fa; color: #1b2430; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background: #1d2b3a; color: #fff; }
+  header .logo { font-weight: 700; font-size: 18px; }
+  header .acct { display: flex; gap: 18px; align-items: center; margin-right: 330px; }
+  .wrap { display: flex; }
+  aside { width: 170px; background: #e6eaf0; min-height: 640px; padding: 14px; }
+  aside a { display: block; color: #1d2b3a; margin: 6px 0; text-decoration: none; }
+  main { flex: 1; padding: 18px 24px; }
+  h1 { font-size: 22px; margin: 0 0 14px; }
+  .card { background: #fff; border: 1px solid #ccd3dd; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; max-width: 980px; }
+  .row { display: flex; gap: 28px; align-items: center; flex-wrap: wrap; }
+  .label { font-size: 18px; font-weight: 700; color: #0a58ca; }
+  .gpu { font-size: 18px; font-weight: 700; }
+  .status { color: #198754; font-weight: 700; }
+  .muted { color: #667; }
+  table { border-collapse: collapse; background: #fff; width: 100%; max-width: 1000px; }
+  th, td { border: 1px solid #ccd3dd; padding: 7px 10px; text-align: left; }
+  th { background: #e6eaf0; }
+  input { padding: 6px 8px; width: 520px; font: 13px monospace; }
+  .empty { padding: 60px; text-align: center; color: #667; font-size: 18px; background: #fff; border: 1px dashed #aab; border-radius: 8px; max-width: 980px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">vast.ai &middot; FAKE FIXTURE</span>
+  <span class="acct">
+    <span>Credit: <b id="hdr-balance">$12.34</b></span>
+    <span id="hdr-email">student.fake@example.com</span>
+  </span>
+</header>
+<div class="wrap">
+  <aside>
+    <a href="?view=instances">Instances</a>
+    <a href="?view=billing">Billing</a>
+    <a href="#">Templates</a>
+    <a href="#">Account</a>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<template id="t-instances">
+  <h1>Instances</h1>
+  <div class="card" id="card">
+    <div class="row">
+      <span class="label" id="label" data-label></span>
+      <span class="gpu">2x RTX 4090</span>
+      <span class="status">Running</span>
+      <span id="uptime">up 1h 12m</span>
+      <span id="price"><b>$0.812/hr</b></span>
+    </div>
+    <div class="row muted">
+      <span>Instance ID <span data-iid></span></span><span>Host 41820</span><span>Disk 80 GB</span>
+      <span>ssh -p 41234 root@ssh5.vast.ai</span>
+    </div>
+  </div>
+  <div class="card">
+    <div>Remaining balance: <b id="balance-amount">$12.34</b></div>
+    <div>API Key: <code id="apikey" data-key></code></div>
+    <div>Key (input): <input id="apikey-input"></div>
+  </div>
+</template>
+
+<template id="t-billing">
+  <h1>Billing</h1>
+  <div class="card">Current balance <b id="billing-balance">$12.34</b> &middot; <span class="muted">charges are shown in UTC</span></div>
+  <div class="card"><input id="search" type="search" placeholder="Search charges"></div>
+  <table>
+    <tr><th>Instance</th><th>Description</th><th>Start (UTC)</th><th>End (UTC)</th><th>Amount</th></tr>
+    <tr><td>28111111</td><td>old-test-box GPU charges</td><td>2026-12-18 09:00</td><td>2026-12-18 09:40</td><td>$0.55</td></tr>
+    <tr id="row-target"><td data-iid></td><td><span data-label></span> GPU + disk charges</td><td>2026-12-20 07:58</td><td>2026-12-20 11:05</td><td class="amount">$2.61</td></tr>
+    <tr><td>-</td><td>Credit purchase (card)</td><td>2026-12-17 10:00</td><td>-</td><td>$25.00</td></tr>
+  </table>
+</template>
+
+<template id="t-empty">
+  <h1>Instances</h1>
+  <div class="empty">You have no instances.</div>
+</template>
+
+<template id="t-login">
+  <h1>Log in</h1>
+  <div class="card">Email <input type="email" value="student.fake@example.com"><br><br>Password <input type="password" value="hunter2hunter2"></div>
+</template>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  const view = q.get('view') || 'instances';
+  const key = '3f9ac1d2e4b5a6978877665544332211aabbccddeeff00112233445566778899';
+  const tpl = document.getElementById('t-' + view) || document.getElementById('t-instances');
+  const main = document.getElementById('main');
+  main.appendChild(tpl.content.cloneNode(true));
+  main.querySelectorAll('[data-label]').forEach((e) => { e.textContent = q.get('label') || 'hw-7a-u59f6q'; });
+  main.querySelectorAll('[data-iid]').forEach((e) => { e.textContent = q.get('iid') || '29384756'; });
+  main.querySelectorAll('[data-key]').forEach((e) => { e.textContent = key; });
+  const ki = document.getElementById('apikey-input');
+  if (ki) ki.value = key;
+  if (view === 'instances') {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.className = 'card';
+      d.append('Signed in as ');
+      const s = document.createElement('span');
+      s.id = 'late-email';
+      s.textContent = 'other.fake@example.org';
+      d.appendChild(s);
+      main.appendChild(d);
+    }, 1500);
+  }
+</script>
+</body>
+</html>
