@@ -1,0 +1,37 @@
+# secrets — never commit (README: หักคะแนน 10 ถ้ามี key/token/.env/storage state)
+.env
+.env.*
+!.env.example
+**/storage-state*.json
+**/*.storageState.json
+**/vast-state*.json
+**/secrets/
+**/api_key.conf
+
+# dependencies / build output
+node_modules/
+.next/
+out/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# runtime logs of the local mock stack (hw/app/logs keeps only .gitkeep)
+hw/app/logs/*
+!hw/app/logs/.gitkeep
+
+# hidden eval inputs: commit only manifest.csv (README: ไม่ commit ไฟล์ input)
+hidden_eval/
+*.zip
+
+# weights go to the GitHub Release, not to git
+*.pt
+*.safetensors
+*.tar.gz
+hw/results/train/weights/
+
+# playwright scratch output (GIFs we keep are copied to hw/evidence/gif)
+hw/test/e2e/test-results/
+hw/test/e2e/playwright-report/
+hw/test/e2e/.cache/

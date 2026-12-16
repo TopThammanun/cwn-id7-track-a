@@ -1,0 +1,85 @@
+# CoolerCheck · โหมดจำลอง (AI_MODE=mock) และโหมด GPU (AI_MODE=gpu)
+#   cd hw/app && cp .env.example .env && docker compose up -d --build
+#   -> http://127.0.0.1:3430  (GET /api/health = {"status":"ok"})
+# services: web (Next.js + Dispatcher ใน process เดียวกัน) · db · nginx · mock-ai-0 · mock-ai-1
+# mock-ai-* ใช้ network ของ nginx จึงเห็นกันที่ 127.0.0.1:8101 / 127.0.0.1:8201 เหมือนเครื่องที่เช่า
+
+name: coolercheck
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: coolercheck
+      POSTGRES_USER: coolercheck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hw-local-db}
+      TZ: Asia/Bangkok
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coolercheck -d coolercheck"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    environment:
+      AI_API_KEY: ${AI_API_KEY:-mock-local-key}
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./logs:/var/log/hw
+    restart: unless-stopped
+
+  mock-ai-0:
+    build: ./mock-ai
+    network_mode: "service:nginx"
+    environment:
+      PORT: "8101"
+      MOCK_NAME: mock-ai-0
+      MOCK_DELAY_MS: ${MOCK_DELAY_MS:-200}
+    depends_on:
+      - nginx
+    restart: unless-stopped
+
+  mock-ai-1:
+    build: ./mock-ai
+    network_mode: "service:nginx"
+    environment:
+      PORT: "8201"
+      MOCK_NAME: mock-ai-1
+      MOCK_DELAY_MS: ${MOCK_DELAY_MS:-200}
+    depends_on:
+      - nginx
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:3430:3430"
+    environment:
+      DATABASE_URL: postgresql://coolercheck:${POSTGRES_PASSWORD:-hw-local-db}@db:5432/coolercheck
+      AI_MODE: ${AI_MODE:-mock}
+      AI_BASE_URL: ${AI_BASE_URL:-http://nginx:8080}
+      AI_API_KEY: ${AI_API_KEY:-mock-local-key}
+      UPSTREAMS: ${UPSTREAMS:-127.0.0.1:8101,127.0.0.1:8201}
+      ENABLE_TEST_API: ${ENABLE_TEST_API:-0}
+      TEST_KEY: ${TEST_KEY:-}
+      BUG_MODE: ${BUG_MODE:-0}
+      STUDENT_TAG: ${STUDENT_TAG:-hw-7a-u59f6q}
+      VAST_INSTANCE_ID: ${VAST_INSTANCE_ID:-}
+      DISPATCH_CONCURRENCY: ${DISPATCH_CONCURRENCY:-8}
+      GIT_DIR_MOUNT: /repo-git
+      TZ: Asia/Bangkok
+    volumes:
+      - ../../.git:/repo-git:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      nginx:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  db-data:

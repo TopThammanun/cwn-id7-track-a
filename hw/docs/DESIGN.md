@@ -1,0 +1,702 @@
+# System Design · CoolerCheck (โจทย์ 10 · แทร็ก A)
+
+**ระบบ:** CoolerCheck — นับขวด 3 ยี่ห้อ (`cola` · `fanta` · `sprite`) จากภาพกล้องในตู้แช่ แล้วบอกว่าตู้ไหนต้องเติม  
+**แทร็ก:** A · YOLO11s Fine-tune · FastAPI Micro-batching · NGINX `least_conn` + Passive Failover  
+**เลขผู้สอบ:** 7 · **nonce:** `u59f6qdhnzm1` · **SEED:** `1561149612` · **ป้ายเครื่อง (`STUDENT_TAG`):** `hw-7a-u59f6q`  
+**อ้างอิง:** [REQUIREMENTS.md](REQUIREMENTS.md) · [USER-STORIES.md](USER-STORIES.md) · [TEST-DATA.md](TEST-DATA.md) · [โจทย์ 10][p10] · [โจทย์กลาง][readme]
+
+สารบัญ: 1 Architecture · 2 ER · 3 Sequence · 4 State · 5 API contract Dispatcher ↔ NGINX · 6 NGINX · 7 Outbox และ Dispatcher (G3–G6) · 8 การคิดสถานะและการแก้ผล · 9 Telemetry · 10 รายงาน · 11 โหมดจำลองกับโหมด GPU · 12 ความปลอดภัย · 13 ข้อกำหนดของเว็บเพื่อการตรวจ (5 ส่วน) · 14 โครงซอร์สโค้ด · 15 การตีความที่เลือก
+
+---
+
+## 1. สถาปัตยกรรม (Architecture · Mermaid 1/4)
+
+ระบบมี 2 ฝั่งที่คุยกันด้วย HTTP โดยตรง **ไม่มีโบรกเกอร์ข้อความ**
+
+1. **เครื่องเรา** (`hw/app/docker-compose.yml`): `web` (Next.js 15 พอร์ต `3430` และ Dispatcher ที่รันใน process เดียวกัน) · `db` (PostgreSQL 16 เป็นทั้งฐานข้อมูลและ Outbox) · โหมดจำลองมี `nginx` · `mock-ai-0` · `mock-ai-1` เพิ่ม
+2. **เครื่องที่เช่า 1 โหนด × 2 GPU** (โหมด `AI_MODE=gpu`): NGINX พอร์ต `8080` (พอร์ตเดียวที่เปิดออกอินเทอร์เน็ต) กระจายงานด้วย `least_conn` ไป FastAPI Micro-batching บน GPU 0 (`8101`–`8104`) และ GPU 1 (`8201`–`8204`)
+
+```mermaid
+flowchart LR
+    subgraph LOCAL["เครื่องเรา · docker compose · hw/app"]
+        WEB["web · Next.js 15 · port 3430<br/>pages + API + lib/rules.ts"]
+        DISP["Dispatcher · 8 async workers<br/>same Node process · instrumentation.ts"]
+        DB[("db · PostgreSQL 16<br/>items = Outbox")]
+        subgraph MOCK["AI_MODE=mock"]
+            MNGX["nginx · port 8080<br/>API key + least_conn + failover"]
+            M0["mock-ai-0 · 127.0.0.1:8101<br/>group GPU 0"]
+            M1["mock-ai-1 · 127.0.0.1:8201<br/>group GPU 1"]
+            MLOG["access log · hw/app/logs/nginx_access.log"]
+        end
+    end
+
+    subgraph RENT["เครื่องที่เช่า · 1 node x 2 GPU · label hw-7a-u59f6q"]
+        GNGX["NGINX · port 8080 · public<br/>API key + least_conn + failover"]
+        G0["GPU 0 · FastAPI micro-batch<br/>127.0.0.1:8101-8104"]
+        G1["GPU 1 · FastAPI micro-batch<br/>127.0.0.1:8201-8204"]
+        GLOG["access log · results/serving/nginx_access.log"]
+    end
+
+    USER["Browser / Playwright"] -->|"HTTP 3430 · cookie hw_session"| WEB
+    WEB ---|"same process"| DISP
+    WEB -->|"INSERT QUEUED · advisory lock 42 (G6)"| DB
+    DISP -->|"picker FOR UPDATE SKIP LOCKED (G4)"| DB
+    DISP -->|"mock · POST /v1/detect · Bearer"| MNGX
+    DISP -->|"gpu · POST /v1/detect · Bearer"| GNGX
+    MNGX --> M0
+    MNGX --> M1
+    MNGX -.->|"log_format hw"| MLOG
+    GNGX -->|"CUDA_VISIBLE_DEVICES=0"| G0
+    GNGX -->|"CUDA_VISIBLE_DEVICES=1"| G1
+    GNGX -.->|"log_format hw"| GLOG
+```
+
+**หลักการออกแบบ**
+
+- เครื่องที่เช่าเรียกกลับมาหาเครื่องเราไม่ได้ → **Dispatcher เป็นฝ่ายเรียก NGINX เสมอ** (ดึงงานจาก Outbox ใน PostgreSQL แล้วส่ง HTTP ออกไป)
+- **กติกาคิดที่เว็บ** ฝั่ง GPU และ mock ส่งกลับเฉพาะผลของโมเดล (`raw.boxes`) · `answer` และสถานะคิดใน `hw/app/web/lib/rules.ts` ชุดเดียวทั้ง 2 โหมด
+- สลับโหมดด้วย `.env` เท่านั้น: `AI_MODE` · `AI_BASE_URL` · `AI_API_KEY` · `UPSTREAMS` · `VAST_INSTANCE_ID`
+- container `mock-ai-0` และ `mock-ai-1` ใช้ `network_mode: "service:nginx"` จึงฟังที่ `127.0.0.1:8101` และ `127.0.0.1:8201` ใน network namespace ของ `nginx` → upstream ของโหมดจำลองเป็นที่อยู่เดียวกับบนเครื่องที่เช่า และ `X-Upstream` · `data-upstream` · ล็อก NGINX มีรูปแบบเดียวกันทั้ง 2 โหมด
+
+**ส่วนประกอบใน `docker-compose.yml`**
+
+| service | image / build | พอร์ต | หน้าที่ |
+|---|---|---|---|
+| `web` | build `hw/app/web` (Next.js 15 `output: 'standalone'`) | `3430` | `start.mjs` ใช้ `db/schema.sql` (idempotent) → seed 4 บัญชี (scrypt) → เริ่ม `server.js` · `instrumentation.ts` เริ่ม Dispatcher เมื่อ `NEXT_RUNTIME === 'nodejs'` |
+| `db` | `postgres:16` | ภายใน | ข้อมูลทั้งหมด + Outbox |
+| `nginx` | build `hw/app/nginx` | `8080` ภายใน | ตรวจ API key · `least_conn` · Failover · `X-Request-Id` · `X-Upstream` · ล็อก `hw/app/logs/` |
+| `mock-ai-0` | build `hw/app/mock-ai` · `PORT=8101` | `127.0.0.1:8101` | กลุ่ม GPU 0 ของโหมดจำลอง |
+| `mock-ai-1` | build `hw/app/mock-ai` · `PORT=8201` | `127.0.0.1:8201` | กลุ่ม GPU 1 ของโหมดจำลอง |
+
+---
+
+## 2. แบบจำลองข้อมูล (ER Diagram · Mermaid 2/4)
+
+```mermaid
+erDiagram
+    USERS ||--o{ SESSIONS : "has"
+    USERS ||--o{ BATCHES : "submits"
+    BATCHES ||--|{ ITEMS : "contains"
+    ITEMS ||--o| ITEM_BLOBS : "stores image"
+    ITEMS ||--o{ OVERRIDES : "audited by"
+    USERS ||--o{ OVERRIDES : "performs"
+
+    USERS {
+        int id PK
+        text username UK
+        text password_hash
+        text role
+        text unit
+    }
+    SESSIONS {
+        text token PK
+        int user_id FK
+        timestamptz created_at
+    }
+    BATCHES {
+        bigint id PK
+        int user_id FK
+        text unit
+        boolean urgent
+        int item_count
+        timestamptz created_at
+    }
+    ITEMS {
+        bigserial id PK
+        bigint batch_id FK
+        text unit
+        boolean urgent
+        text item_name
+        int position
+        text filename
+        text content_text
+        text status
+        text original_status
+        bigint seq
+        int attempts
+        text upstream
+        text request_id
+        jsonb raw
+        jsonb answer
+        text error
+        text reply
+        int ttft_ms
+        timestamptz received_at
+        date submit_date
+        timestamptz picked_at
+        timestamptz finished_at
+        boolean overridden
+    }
+    ITEM_BLOBS {
+        bigint item_id PK
+        bytea data
+        text mime
+    }
+    OVERRIDES {
+        bigint id PK
+        bigint item_id FK
+        text from_status
+        text to_status
+        text reason
+        int user_id FK
+        text username
+        timestamptz created_at
+    }
+    DISPATCHER_STATE {
+        int id PK
+        boolean paused
+        bigint seq_counter
+        int urgent_streak
+    }
+    UPSTREAM_STATS {
+        text upstream PK
+        bigint resp_count
+        timestamptz last_ok_at
+        timestamptz last_fail_at
+        text last_result
+    }
+```
+
+| ตาราง | ความหมายของช่องสำคัญ |
+|---|---|
+| `users` | `role` ∈ `staff` · `reviewer` · `admin` · `unit` = `U1` (`staff1`) · `U2` (`staff2`) · `NULL` (`reviewer1` · `admin1`) |
+| `sessions` | `token` สุ่ม 32 ไบต์ ตรงกับ cookie `hw_session` |
+| `items` | 1 แถวต่อ 1 ภาพ · `item_name` = ชื่อไฟล์ (ค่า `data-item`) · `position` = ลำดับในชุดเริ่ม 1 · `status` ∈ `QUEUED` `PROCESSING` `OK` `WARN` `ALERT` `INVALID` `ERROR` · `original_status` = สถานะที่ระบบคิดครั้งแรก ไม่ถูกเขียนทับเมื่อแก้ผล · `seq` = ลำดับการหยิบครั้งแรก (`data-seq`) · `attempts` 0–3 · `upstream` / `request_id` = `X-Upstream` / `X-Request-Id` ของครั้งล่าสุดตามที่ได้รับ · `raw` = ก้อน `raw` จาก upstream · `answer` = `{"cola","fanta","sprite"}` หรือ `NULL` · `submit_date` = วันที่ของ `received_at` ตามเวลา Asia/Bangkok · `content_text` · `reply` · `ttft_ms` เป็นช่องของแทร็ก B (schema เดียวกัน 2 repository) ข้อนี้เป็น `NULL` เสมอ |
+| `item_blobs` | ไบต์ของภาพต้นฉบับ (`bytea`) และ `mime` · `item_id` เป็นทั้ง PK และ FK ไป `items.id` |
+| `overrides` | ประวัติการแก้ผล **เพิ่มอย่างเดียว** (ไม่มี UPDATE/DELETE จากแอป) |
+| `dispatcher_state` | 1 แถว (`id = 1`) · `paused` · `seq_counter` (ค่าล่าสุดของ `seq`) · `urgent_streak` (จำนวนด่วนที่หยิบติดกันล่าสุด) |
+| `upstream_stats` | 1 แถวต่อ upstream · `resp_count` = จำนวนคำตอบตั้งแต่ reset (`data-count`) · `last_result` ∈ `ok` `fail` |
+
+---
+
+## 3. เส้นทางของ 1 ชุด (Sequence Diagram · Mermaid 3/4)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor S as พนักงานขาย staff1
+    participant W as web Next.js 3430
+    participant DB as PostgreSQL Outbox
+    participant D as Dispatcher worker
+    participant N as NGINX 8080
+    participant U as upstream GPU 0 or GPU 1
+    actor R as หัวหน้าเขตขาย reviewer1
+
+    S->>W: POST /api/batches (files, urgent)
+    W->>W: ตรวจบทบาท staff · G1 1 ถึง 30 · G3 ด่วนไม่เกิน 5 · G2 JPG/PNG ไม่เกิน 5242880 ไบต์
+    alt ผิด G1 G2 หรือ G3
+        W-->>S: 400 และข้อความใน submit-error (ไม่บันทึกแถวใด)
+    else ผ่าน
+        W->>DB: BEGIN · pg_advisory_xact_lock(42) · นับ P ถ้าเป็นชุดปกติ
+        alt ชุดปกติ และ P + n เกิน 200
+            W->>DB: ROLLBACK
+            W-->>S: 429 และ Retry-After
+        else รับได้
+            W->>DB: INSERT batches, items QUEUED, item_blobs แล้ว COMMIT
+            W-->>S: 201 และ submit-success
+        end
+    end
+    loop ทุก worker วนจนไม่มีงาน QUEUED
+        D->>DB: picker transaction G4 · seq_counter+1 · status PROCESSING
+        loop attempt k = 1, 2, 3 จนกว่าจะสำเร็จ (G5)
+            D->>DB: attempts = k
+            D->>N: POST /v1/detect · Bearer AI_API_KEY · X-Attempt k · timeout 60 s
+            N->>U: least_conn (เชื่อมต่อไม่ได้ให้ลอง upstream ถัดไป)
+            alt HTTP 200 และอ่าน JSON ได้
+                U-->>N: raw.boxes ทุกกรอบ conf ≥ 0.10
+                N-->>D: 200 พร้อม X-Request-Id และ X-Upstream
+                D->>D: answer จากกรอบ conf ≥ conf_threshold แล้ว rules.ts R1-R4 และ G7
+                D->>DB: status = original_status · raw · answer · upstream_stats
+            else HTTP 500, 502, 504 หรือครบ 60 s
+                N-->>D: ไม่สำเร็จ (พร้อม X-Upstream ถ้ามี)
+                D->>DB: บันทึก error · upstream_stats · รอ 300 ms ถ้า k น้อยกว่า 3
+            end
+        end
+        opt ไม่สำเร็จครบ 3 ครั้ง
+            D->>DB: status = original_status = ERROR · answer = null
+        end
+    end
+    S->>W: GET /results (เฉพาะเขตของตัวเอง)
+    R->>W: แก้ผลในกล่อง override (เหตุผลอย่างน้อย 10 ตัวอักษร)
+    W->>DB: INSERT overrides · UPDATE items.status (original_status คงเดิม)
+    R->>W: GET /report และดาวน์โหลด CSV
+```
+
+---
+
+## 4. สถานะของ 1 รายการ (State Diagram · Mermaid 4/4)
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED : รับชุดแล้ว ผ่าน G1 G2 G3 G6
+    QUEUED --> PROCESSING : picker G4 ให้ seq และ attempts 1
+    PROCESSING --> PROCESSING : ครั้งที่ k ไม่สำเร็จ และ k น้อยกว่า 3 · รอ 300 ms แล้วส่งครั้งที่ k+1
+    PROCESSING --> ERROR : ไม่สำเร็จครบ 3 ครั้ง G5
+    PROCESSING --> INVALID : T เท่ากับ 0 หรือ T มากกว่า 45 R4
+    PROCESSING --> ALERT : ไม่เข้า R4 และ N เท่ากับ 0 หรือ T น้อยกว่า 10
+    PROCESSING --> WARN : ไม่เข้า ALERT และ T 10 ถึง 19 หรือ N 1 ถึง 2
+    PROCESSING --> OK : T 20 ถึง 45 และ N อย่างน้อย 3
+
+    OK --> WARN : override G8
+    OK --> ALERT : override G8
+    OK --> INVALID : override G8
+    WARN --> OK : override G8
+    WARN --> ALERT : override G8
+    WARN --> INVALID : override G8
+    ALERT --> OK : override G8
+    ALERT --> WARN : override G8
+    ALERT --> INVALID : override G8
+    INVALID --> OK : override G8
+    INVALID --> WARN : override G8
+    INVALID --> ALERT : override G8
+
+    ERROR --> [*] : จบ ผู้ส่งงานส่งรูปเดิมใหม่เป็นรายการใหม่
+```
+
+- ทุกลูกศร `override G8` เปลี่ยนเฉพาะ `items.status` และเพิ่มแถวใน `overrides` · `original_status` คงค่าที่ระบบคิดครั้งแรก
+- `POST /api/test/reset` ลบรายการทั้งหมด (ไม่ใช่การเปลี่ยนสถานะ จึงไม่อยู่ในแผนภาพ)
+
+---
+
+## 5. API Contract · Dispatcher ↔ NGINX ↔ upstream
+
+ใช้สัญญาเดียวกันทั้ง `AI_MODE=mock` (NGINX = container `nginx` · `AI_BASE_URL=http://nginx:8080`) และ `AI_MODE=gpu` (NGINX บนเครื่องที่เช่า · `AI_BASE_URL=http://<ip ของเครื่องที่เช่า>:<พอร์ตภายนอกที่ Vast.ai map ไป 8080>`)
+
+### 5.1 Endpoints
+
+| Method และ path | ผู้ตอบ | Auth | หน้าที่ |
+|---|---|---|---|
+| `POST /v1/detect` | NGINX → upstream ที่ `least_conn` เลือก | `Authorization: Bearer <AI_API_KEY>` | นับขวดของภาพ 1 ภาพ |
+| `GET /health` | upstream (`8101`–`8104` · `8201`–`8204` หรือ mock) | — | `{"status": "ok", "model": "...", "gpu": 0}` (`gpu` = เลขกลุ่ม GPU ของ process นั้น) |
+
+### 5.2 Request · `POST /v1/detect`
+
+| ส่วน | ค่า |
+|---|---|
+| `Authorization` | `Bearer <AI_API_KEY>` · NGINX ตอบ `401` เมื่อไม่มีหรือไม่ตรง และไม่ส่งต่อ |
+| `Content-Type` | `application/json` |
+| `X-Attempt` | `1` · `2` · `3` = ครั้งที่ส่งของรายการนั้น (G5) · mock ใช้ตัดสินกรณี `fail2` จึงตอบเหมือนกันไม่ว่า `least_conn` จะส่งไป mock ตัวไหน |
+| body | `{"id": "<items.id หรือ id ของชุดวัดผลลับ>", "filename": "a9_f7_s5.jpg", "image_b64": "<base64 ของไบต์ JPG/PNG ต้นฉบับ>"}` |
+| ขนาด | ภาพ ≤ 5,242,880 ไบต์ → base64 ≈ 7 MB · NGINX `client_max_body_size 32m` |
+| timeout | Dispatcher ยกเลิกคำขอด้วย `AbortController` เมื่อครบ **60 วินาที** (นับเป็นไม่สำเร็จตาม G5) |
+
+### 5.3 Response · `200 OK` (`application/json`)
+
+Header ที่ NGINX แนบทุกคำตอบ (`always`): `X-Request-Id: <$request_id 32 ตัวฐาน 16>` · `X-Upstream: <$upstream_addr>` เช่น `127.0.0.1:8201` (เมื่อ NGINX ลองหลายตัวจะเป็น `127.0.0.1:8201, 127.0.0.1:8101`)
+
+```json
+{"model": "trained",
+ "raw": {"boxes": [{"cls": "coca-cola", "conf": 0.9134, "xyxy": [12, 40, 118, 96]},
+                   {"cls": "sprite", "conf": 0.1820, "xyxy": [640, 210, 702, 388]}],
+         "conf_threshold": 0.25, "imgsz": 640},
+ "width": 1920, "height": 1080, "infer_ms": 11.2}
+```
+
+- `raw.boxes` = **ทุกกรอบที่ `conf` ≥ 0.10** · `conf` ทศนิยม 4 ตำแหน่ง · `xyxy` เป็นพิกเซลของภาพต้นฉบับ · `cls` ∈ `coca-cola` `fanta` `sprite`
+- `raw.conf_threshold` = ค่าเดียวที่เลือกจาก Validation Set (0.10–0.90) ใช้ตลอดทั้ง Baseline และโมเดลที่เทรน · `raw.imgsz` = ขนาดที่ใช้ย่อภาพ (ฝั่ง AI ย่อเอง)
+- upstream **ไม่ส่ง `answer`** · ผู้เรียก (Dispatcher · สคริปต์วัดผล · `loadgen`) คิดเองจาก `raw`
+
+### 5.4 การคิด `answer` จาก `raw` (ใช้สูตรเดียวกันที่เว็บและสคริปต์วัดผล)
+
+```text
+answer = {"cola": 0, "fanta": 0, "sprite": 0}
+for box in raw.boxes:
+    if round(box.conf * 10000) >= round(raw.conf_threshold * 10000):     # เทียบเป็นจำนวนเต็ม
+        answer[{"coca-cola": "cola", "fanta": "fanta", "sprite": "sprite"}[box.cls]] += 1
+```
+
+ตัวอย่างข้างบน: กรอบ `coca-cola` 0.9134 นับ · กรอบ `sprite` 0.1820 ต่ำกว่า 0.25 ไม่นับ → `{"cola": 1, "fanta": 0, "sprite": 0}` · `cls` อื่นถูกข้าม
+
+### 5.5 รหัสสถานะ
+
+| รหัส | เกิดเมื่อ | Dispatcher ทำอะไร |
+|---|---|---|
+| `200` + JSON ที่มี `raw.boxes` (array) และ `raw.conf_threshold` (number) | สำเร็จ | คิด `answer` และสถานะ จบรายการ |
+| `200` แต่ JSON อ่านไม่ได้ | คำตอบเสีย | นับเป็นไม่สำเร็จ ลองซ้ำ |
+| `400` | upstream อ่านภาพหรือ JSON ไม่ได้ | ไม่สำเร็จ ลองซ้ำ |
+| `401` | NGINX: ไม่มี key หรือ key ผิด | ไม่สำเร็จ ลองซ้ำ (ครบ 3 ครั้ง → `ERROR`) |
+| `413` | body เกิน `client_max_body_size` | ไม่สำเร็จ ลองซ้ำ |
+| `500` | inference ล้มเหลว · mock `poison` ทุกครั้ง · mock `fail2` เมื่อ `X-Attempt` ≤ 2 | ไม่สำเร็จ ลองซ้ำ (NGINX ไม่ลอง upstream อื่นเมื่อได้ 500 เพราะ `proxy_next_upstream` ไม่มี `http_500`) |
+| `502` · `504` | NGINX ติดต่อ upstream ไม่ได้ทุกตัว · upstream เกินเวลา | ไม่สำเร็จ ลองซ้ำ |
+| ไม่มีคำตอบใน 60 วินาที · เชื่อมต่อ NGINX ไม่ได้ | timeout · network | ไม่สำเร็จ ลองซ้ำ |
+
+---
+
+## 6. NGINX
+
+### 6.1 ค่าที่ใช้ (โหมดจำลองและโหมด GPU)
+
+| เรื่อง | ค่า |
+|---|---|
+| พอร์ต | `listen 8080` |
+| วิธีกระจายงาน | `least_conn` |
+| Passive Failover | `proxy_next_upstream error timeout non_idempotent` · ทุก `server` ตั้ง `max_fails=1 fail_timeout=10s` |
+| upstream โหมดจำลอง | `127.0.0.1:8101` (`mock-ai-0` = กลุ่ม GPU 0) · `127.0.0.1:8201` (`mock-ai-1` = กลุ่ม GPU 1) |
+| upstream โหมด GPU (แบบที่ 3) | `127.0.0.1:8101`–`8104` (GPU 0 · `CUDA_VISIBLE_DEVICES=0`) · `127.0.0.1:8201`–`8204` (GPU 1 · `CUDA_VISIBLE_DEVICES=1`) · จำนวนเท่ากันทั้ง 2 ใบ |
+| ขนาด body | `client_max_body_size 32m` |
+| header ตอบกลับ | `X-Request-Id $request_id always` · `X-Upstream $upstream_addr always` |
+| API key | ตรวจ `$http_authorization` เทียบ `"Bearer <key>"` ไม่ตรง → `return 401` · ค่า key อยู่ในไฟล์ที่ `include` เข้ามาและไม่ commit (เช่น `/etc/nginx/hw_api_key.conf` ที่มี `set $hw_api_key "...";`) หรือในไฟล์ที่ commit ใช้ตัวยึด `<AI_API_KEY>` |
+| timeout | `proxy_connect_timeout` สั้น (Failover ได้เร็วเมื่อพอร์ตปิด) · `proxy_read_timeout` ไม่น้อยกว่า 60 วินาที (ไม่ตัดก่อน Dispatcher) |
+
+### 6.2 รูปแบบล็อก (ช่องสุดท้ายเป็นป้ายเครื่องตายตัว)
+
+```nginx
+log_format hw '$request_id|$msec|$upstream_addr|$upstream_response_time|$request_time|$status|$request_method|$uri|hw-7a-u59f6q';
+access_log /root/hw/results/serving/nginx_access.log hw;     # โหมด GPU
+error_log  /root/hw/results/serving/nginx_error.log warn;
+add_header X-Request-Id $request_id always;
+add_header X-Upstream   $upstream_addr always;
+client_max_body_size 32m;
+```
+
+โหมดจำลองใช้ `log_format` เดียวกัน แต่เขียนที่ `/var/log/nginx/` ซึ่ง mount ออกมาเป็น `hw/app/logs/nginx_access.log` และ `hw/app/logs/nginx_error.log` · ไฟล์ล็อกเป็นไฟล์เดียวต่อเนื่อง ไม่ตัด ไม่หมุน
+
+### 6.3 แบบการวัด Serving บนเครื่องที่เช่า
+
+| แบบ | ไฟล์ NGINX | upstream | ค่าของ process |
+|---|---|---|---|
+| `c1` | `nginx_c1.conf` | `127.0.0.1:8101` ตัวเดียว (GPU 0) | `MAX_BATCH=1` (ทีละรูป) |
+| `c2` | `nginx_c2.conf` | `127.0.0.1:8101` ตัวเดียว (GPU 0) | เปิด Micro-batching (`MAX_BATCH` > 1 · `MAX_WAIT_MS`) |
+| `c3` | `nginx.conf` | `8101`–`8104` + `8201`–`8204` | Micro-batching ทุก process · ค่าเริ่มต้นของบทเรียน 4 process ต่อ GPU · `MAX_BATCH=32` · รอ 5 ms (ค่าที่ใช้จริงรายงานใน `SERVING.md`) |
+
+FastAPI server 1 process ต่อ 1 พอร์ต อ่าน env `MODEL_PATH` · `CONF_THRESHOLD` · `IMGSZ` · `MAX_BATCH` · `MAX_WAIT_MS` · `PORT` · `CUDA_VISIBLE_DEVICES` · คำขอเข้าคิวในตัว process แล้วรวมเป็น batch เมื่อครบ `MAX_BATCH` หรือรอครบ `MAX_WAIT_MS` แล้วเรียก YOLO ครั้งเดียวต่อ batch · ทุกแบบยิงผ่าน `http://127.0.0.1:8080` เพื่อให้มี `request_id` ในล็อก
+
+---
+
+## 7. การออกแบบ Outbox และ Dispatcher (G3 · G4 · G5 · G6)
+
+Outbox = แถวของ `items` ที่ `status = 'QUEUED'` · ไม่มีคิวอื่นนอกฐานข้อมูล · Dispatcher เริ่มใน `instrumentation.ts` (`register()` เมื่อ `NEXT_RUNTIME === 'nodejs'`) แล้วสร้าง worker แบบ async `DISPATCH_CONCURRENCY` ตัว (ค่าเริ่มต้น 8) ใน process ของ `web` จึงไม่มี service เพิ่มใน compose
+
+### 7.1 การรับชุดที่ `POST /api/batches` (G1 · G2 · G3 · G6)
+
+ลำดับใน `hw/app/web/app/api/batches/route.ts`
+
+1. ไม่มี session → `401` · บทบาทไม่ใช่ `staff` → `403`
+2. อ่าน multipart: `files` (หลายไฟล์) · `urgent` (`true`/`false`)
+3. **G1:** `n = files.length` ต้องอยู่ใน 1–30 → ไม่ใช่ `400`
+4. **G3:** ถ้า `urgent` และ `n > 5` → `400` (เพดานด่วนอ่านจาก `lib/rules.ts` ไฟล์เดียวกับกติกาอื่น)
+5. **G2:** ทุกไฟล์ต้องเป็น `.jpg` · `.jpeg` · `.png` (ไม่สนตัวพิมพ์) และ `size ≤ 5,242,880` ไบต์ → มีไฟล์ใดผิด `400` ทั้งชุด
+6. **G6** (เฉพาะชุดปกติ) ใน transaction เดียวกับการบันทึก:
+
+```sql
+BEGIN;
+SELECT pg_advisory_xact_lock(42);              -- staff1 กับ staff2 ส่งพร้อมกันได้ทีละคน
+SELECT count(*) AS p FROM items
+ WHERE NOT urgent AND status IN ('QUEUED', 'PROCESSING');
+-- ชุดปกติ: ถ้า p + n > 200  -> ROLLBACK แล้วตอบ 429
+--   Retry-After = max(60, ceil((p + n - 200) / 8) * 60)   (จำนวนเต็ม วินาที)
+-- ชุดด่วน: ข้ามการนับ ไม่ถูกปฏิเสธด้วยกติกานี้
+INSERT INTO batches (user_id, unit, urgent, item_count) VALUES (...) RETURNING id;
+INSERT INTO items (batch_id, unit, urgent, item_name, position, filename, status, attempts,
+                   received_at, submit_date)
+VALUES (..., 'QUEUED', 0, now(), (now() AT TIME ZONE 'Asia/Bangkok')::date);   -- 1 แถวต่อไฟล์ ตามลำดับไฟล์
+INSERT INTO item_blobs (item_id, data, mime) VALUES (...);
+COMMIT;                                        -- 201 {batch_id, items}
+```
+
+- ผิดข้อใดไม่มีแถวใดถูกบันทึก (ตรวจ G1–G3 ก่อนเปิด transaction · G6 ROLLBACK ทั้งก้อน)
+- ข้อความเหตุผลส่งกลับเป็น JSON `{"error": "..."}` หน้า `/submit` แสดงใน `submit-error` · `429` ตั้ง header `Retry-After` และแสดงจำนวนวินาทีใน `submit-error`
+- ตัวอย่าง `Retry-After`: P + n = 201 → 60 · 208 → 60 · 209 → 120 · 217 → 180
+
+### 7.2 G4 · picker ลำดับด่วน 4 : ปกติ 1
+
+worker ทุกตัวหยิบงานด้วย transaction นี้ · `FOR UPDATE` ที่แถว `dispatcher_state` ทำให้ picker ทำทีละตัว จึงได้ `seq` และ `urgent_streak` ที่เรียงแน่นอนแม้มี 8 worker
+
+```sql
+BEGIN;
+SELECT paused, seq_counter, urgent_streak
+  FROM dispatcher_state WHERE id = 1 FOR UPDATE;           -- ถ้า paused -> COMMIT แล้วรอสั้น ๆ วนใหม่
+SELECT EXISTS (SELECT 1 FROM items WHERE status = 'QUEUED' AND NOT urgent) AS normal_waiting,
+       EXISTS (SELECT 1 FROM items WHERE status = 'QUEUED' AND urgent)     AS urgent_waiting;
+-- use_urgent = urgent_waiting AND (urgent_streak < 4 OR NOT normal_waiting)
+-- ไม่มีงานเลย -> COMMIT แล้วรอสั้น ๆ
+SELECT id FROM items
+ WHERE status = 'QUEUED' AND urgent = $use_urgent
+ ORDER BY id LIMIT 1
+ FOR UPDATE SKIP LOCKED;                                    -- ในกลุ่มเดียวกันเรียงตามเวลาที่รับ (id)
+UPDATE dispatcher_state
+   SET seq_counter   = seq_counter + 1,
+       urgent_streak = CASE WHEN $use_urgent THEN urgent_streak + 1 ELSE 0 END
+ WHERE id = 1 RETURNING seq_counter;                        -- = new_seq
+UPDATE items SET status = 'PROCESSING', seq = COALESCE(seq, $new_seq), picked_at = now()
+ WHERE id = $id;
+COMMIT;                                                      -- ส่ง HTTP นอก transaction
+```
+
+- ด่วนติดกัน 3 (`urgent_streak = 3`) → ยังเลือกด่วนได้ · ด่วนติดกัน 4 และมีปกติรอ → ต้องเลือกปกติ แล้ว `urgent_streak` กลับเป็น 0 · ไม่มีปกติรอ → เลือกด่วนต่อได้ไม่จำกัด
+- `seq` ให้ครั้งเดียวตอนหยิบครั้งแรก การลองซ้ำของ G5 ไม่หยิบใหม่จึงไม่เปลี่ยน `seq` และไม่ยุ่งกับ `urgent_streak`
+- ตัวอย่าง V9 (หยุด → ปกติ 10 · ด่วน 5 + 5 → เปิด): `data-seq` 1–4 ด่วน · 5 ปกติ · 6–9 ด่วน · 10 ปกติ · 11–12 ด่วน · 13–20 ปกติ → ด่วนทุกรายการได้ `seq` ≤ 12 ก่อนปกติรายการที่ 3 (`seq` 13)
+
+### 7.3 G5 · ลองซ้ำในตัว worker รวมไม่เกิน 3 ครั้ง
+
+```text
+for k in 1, 2, 3:
+    UPDATE items SET attempts = k WHERE id = $id
+    res = POST AI_BASE_URL/v1/detect   headers: Authorization Bearer, X-Attempt: k   timeout 60 s
+    อัปเดต upstream_stats จาก X-Upstream (หัวข้อ 9) · เก็บ X-Request-Id และ X-Upstream ลง items
+    if res.status == 200 and JSON มี raw.boxes และ raw.conf_threshold:
+        answer = count(raw) · status = rules(answer)
+        UPDATE items SET raw, answer, status = original_status = status, finished_at = now()
+        return
+    UPDATE items SET error = '<สาเหตุ>'
+    if k < 3: sleep 300 ms
+UPDATE items SET status = 'ERROR', original_status = 'ERROR', answer = NULL, finished_at = now()
+```
+
+- ไม่มีครั้งที่ 4 · `data-attempts` ไม่เกิน 3 · ล้มเหลวของรายการหนึ่งไม่ทำให้ worker หยุด รายการอื่นในชุดจึงได้ผลครบ
+- `fail2` (mock ตอบ 500 เมื่อ `X-Attempt` ≤ 2) → สำเร็จที่ k = 3 → `data-attempts=3` · `poison` → `ERROR` `data-attempts=3`
+- ผู้ส่งงานส่งรูปเดิมใหม่ได้ด้วยการอัปโหลดเป็นชุดใหม่ → ได้รายการใหม่ `attempts` เริ่ม 0
+
+### 7.4 G6 · เพดาน 200 รายการปกติ
+
+อยู่ในหัวข้อ 7.1 ขั้น 6 · P นับทั้ง `QUEUED` และ `PROCESSING` ของรายการปกติทั้ง 2 เขต · `pg_advisory_xact_lock(42)` ทำให้การนับ P กับการ INSERT เป็นก้อนเดียว 2 คำขอพร้อมกันจึงไม่ผ่านเพดานร่วมกันเกิน 200 · `telemetry-pending` แสดงค่า P เดียวกันนี้
+
+### 7.5 API ทดสอบ
+
+| API | ทำอะไร |
+|---|---|
+| `POST /api/test/dispatcher` `{"paused": true}` / `{"paused": false}` | `UPDATE dispatcher_state SET paused = $1 WHERE id = 1` · picker อ่านค่านี้ทุกรอบ |
+| `POST /api/test/reset` | `TRUNCATE items, batches, overrides, item_blobs, upstream_stats` (ไม่ restart ลำดับ `id` worker ที่ค้างอยู่จึงแตะแถวใหม่ไม่ได้) · `paused = false` · `seq_counter = 0` · `urgent_streak = 0` · เพิ่มเลข generation ในหน่วยความจำให้ผลของ worker รุ่นเก่าถูกทิ้ง · คงตาราง `users` |
+
+ทั้ง 2 API เปิดเมื่อ `ENABLE_TEST_API=1` และต้องมี header `X-Test-Key: hw-test-key` (ค่าจาก env `TEST_KEY`) ไม่ตรง → `403`
+
+---
+
+## 8. การคิดสถานะและการแก้ผล
+
+### 8.1 `hw/app/web/lib/rules.ts` (แหล่งเดียวของกติกา)
+
+T = `cola` + `fanta` + `sprite` · N = min(`cola`, `fanta`, `sprite`)
+
+| ขั้น | เงื่อนไข | สถานะ | กติกา |
+|---|---|---|---|
+| 1 | T = 0 หรือ T > 45 | `INVALID` | R4 |
+| 2 | N = 0 หรือ T < 10 | `ALERT` | R2 · R1 |
+| 3 | 10 ≤ T ≤ 19 หรือ N ∈ {1, 2} | `WARN` | R1 · R3 |
+| 4 | นอกนั้น (20 ≤ T ≤ 45 และ N ≥ 3) | `OK` | R1 |
+
+ลำดับขั้นคือ G7 (`INVALID` > `ALERT` > `WARN` > `OK`) · ไฟล์เดียวกันเก็บเพดานด่วนของ G3 และอ่าน `BUG_MODE` (รายละเอียดใน `BUGS-SECRET.md`) · หน้าเว็บไม่ฝังตัวเลขกติกาไว้ฝั่ง client
+
+### 8.2 การแก้ผล (G8)
+
+- ผู้มีสิทธิ์: `reviewer` เท่านั้น (ปุ่ม `override-open` แสดงเฉพาะ `reviewer1` · API ของบทบาทอื่นตอบ `403`)
+- กล่องโต้ตอบ: `override-status` (`<select>` ของ `OK` `WARN` `ALERT` `INVALID`) · `override-reason` · `override-submit` · `override-error`
+- ตรวจ `[...reason.trim()].length >= 10` (นับ Unicode code point หลังตัดช่องว่างหัวท้าย) · ไม่ผ่าน → `400` และแสดงใน `override-error` ไม่เปลี่ยนอะไร
+- ผ่าน → transaction เดียว: `INSERT INTO overrides (item_id, from_status, to_status, reason, user_id, username, created_at)` แล้ว `UPDATE items SET status = $to, overridden = true` · ไม่แตะ `original_status`
+- ประวัติแสดงที่ `/items/<id>` เรียงตามเวลา
+
+---
+
+## 9. Telemetry (`/telemetry`)
+
+**ที่มาของข้อมูล:** ทุกคำตอบที่ Dispatcher ได้จาก NGINX มี `X-Upstream` · Dispatcher แยกค่าด้วยเครื่องหมายจุลภาค
+
+- ทุกที่อยู่ **ยกเว้นตัวสุดท้าย** = NGINX ติดต่อไม่ได้แล้วข้ามไป → `last_fail_at = now()` · `last_result = 'fail'`
+- ที่อยู่ **ตัวสุดท้าย** = ตัวที่ตอบ → `resp_count + 1` · `last_ok_at = now()` · `last_result = 'ok'` (รวมกรณีตอบ 500 เพราะ upstream ยังตอบได้) · ยกเว้นสถานะ `502` หรือ `504` (NGINX ติดต่อตัวนั้นไม่ได้) → บันทึกเป็น `fail`
+- คำตอบที่ไม่มี `X-Upstream` (เช่น `401` จาก NGINX เอง หรือเชื่อมต่อ NGINX ไม่ได้) ไม่เปลี่ยน `upstream_stats`
+
+**กติกา `up` / `down` ของ `upstream-row`**
+
+| ช่อง | ค่า |
+|---|---|
+| แถวที่แสดง | ทุกที่อยู่ใน env `UPSTREAMS` (โหมดจำลอง `127.0.0.1:8101,127.0.0.1:8201` · โหมด GPU 8 ที่อยู่) แสดงเสมอแม้ยังไม่มีคำขอ |
+| `data-upstream` | ค่าเดียวกับ `X-Upstream` เช่น `127.0.0.1:8101` |
+| `data-count` | `resp_count` ตั้งแต่ reset ล่าสุด |
+| `data-state` | `down` เมื่อ (ก) `last_result = 'fail'` หรือ (ข) upstream นี้ไม่มีคำตอบใน 30 วินาทีล่าสุด (`last_ok_at` ว่างหรือเก่ากว่า now − 30 s) ขณะที่ upstream อื่นมีคำตอบใน 30 วินาทีล่าสุด · นอกนั้น `up` |
+
+`telemetry-pending` = `SELECT count(*) FROM items WHERE NOT urgent AND status IN ('QUEUED','PROCESSING')` (ค่า P ของ G6) · หน้าอ่านค่าใหม่เป็นระยะ (polling)
+
+ตัวอย่าง V16: หยุด `mock-ai-1` → คำขอแรกที่ NGINX เลือก `8201` ได้ `X-Upstream: 127.0.0.1:8201, 127.0.0.1:8101` → `8201` เป็น `fail` (`down`) · `8101` นับคำตอบ +1 · NGINX พัก `8201` ไว้ 10 วินาที (`fail_timeout`) งานต่อจากนั้นไป `8101` ทั้งหมด จึงไม่มี `ERROR`
+
+---
+
+## 10. รายงานรายวัน (`/report` · G9–G11)
+
+```sql
+SELECT unit,
+       count(*) FILTER (WHERE status IN ('OK','WARN','ALERT','INVALID','ERROR')) AS total,
+       count(*) FILTER (WHERE status = 'OK')      AS ok,
+       count(*) FILTER (WHERE status = 'WARN')    AS warn,
+       count(*) FILTER (WHERE status = 'ALERT')   AS alert,
+       count(*) FILTER (WHERE status = 'INVALID') AS invalid,
+       count(*) FILTER (WHERE status = 'ERROR')   AS error
+  FROM items WHERE submit_date = $report_date GROUP BY unit;     -- status = สถานะหลังการแก้ผล
+```
+
+- แสดง `U1` และ `U2` เสมอ (เขตที่ไม่มีรายการได้ 0 ทุกช่องและ `NA`) · `QUEUED` / `PROCESSING` ไม่นับใน `total`
+- D = ok + warn + alert · D = 0 → `ok_rate = "NA"` · `data-alert = "none"`
+- D > 0 → `tenths = floor((2 × 1000 × ok + D) / (2 × D))` (จำนวนเต็ม = ปัดครึ่งขึ้นของ ok ÷ D × 1000) · `ok_rate = tenths ÷ 10` แสดงทศนิยม 1 ตำแหน่ง (`600` → `60.0`)
+- `data-alert = "red"` เมื่อ `tenths < 600` (เกณฑ์ 60.0 ของโจทย์ 10) · นอกนั้น `none`
+- `report-date` เริ่มต้น = วันนี้ตามเวลา Asia/Bangkok · เปลี่ยนวันแล้วโหลดใหม่
+- `report-export-csv` ดาวน์โหลด `text/csv` ของวันที่เลือก ใช้ฟังก์ชันคำนวณเดียวกับหน้าเว็บ:
+
+```csv
+date,unit,total,ok,warn,alert,invalid,error,ok_rate
+2026-12-17,U1,10,3,2,0,4,1,60.0
+2026-12-17,U2,2,0,0,0,1,1,NA
+```
+
+---
+
+## 11. โหมดจำลองกับโหมด GPU
+
+| เรื่อง | โหมดจำลอง (`AI_MODE=mock`) | โหมด GPU (`AI_MODE=gpu`) |
+|---|---|---|
+| ใช้เมื่อ | พัฒนา · ระยะ D · ชุดทดสอบของผู้สอนใน GitHub Actions (หมวด V) | ระยะ M และ C (ขั้น C1 ส่ง 10 รายการแรกของ `ORDER` ผ่านเว็บ) |
+| `AI_BASE_URL` | `http://nginx:8080` | `http://<ip ของเครื่องที่เช่า>:<พอร์ตที่ map ไป 8080>` |
+| `AI_API_KEY` | ค่าจำลองใน `.env.example` | key จริงใน `.env` ของเครื่องเราและไฟล์ include ของ NGINX (ไม่ commit) |
+| NGINX | container `nginx` บนเครื่องเรา | NGINX บนเครื่องที่เช่า |
+| upstream (`UPSTREAMS`) | `127.0.0.1:8101` (`mock-ai-0`) · `127.0.0.1:8201` (`mock-ai-1`) | `127.0.0.1:8101`–`8104` (GPU 0) · `127.0.0.1:8201`–`8204` (GPU 1) |
+| ผลของโมเดล | จากชื่อไฟล์ `a<cola>_f<fanta>_s<sprite>` · หน่วง `MOCK_DELAY_MS` | `best.pt` (YOLO11s ที่เทรน) · `CONF_THRESHOLD` และ `IMGSZ` จาก `train-config.json` |
+| กติกาและสถานะ | `lib/rules.ts` | `lib/rules.ts` (โค้ดเดียวกัน) |
+| ล็อก NGINX | `hw/app/logs/nginx_access.log` · `nginx_error.log` | `/root/hw/results/serving/nginx_access.log` · `nginx_error.log` |
+| `build-stamp` | `hw-7a-u59f6q · mock · <commit> · <UTC>` | `hw-7a-u59f6q · gpu · <commit> · <UTC> · <VAST_INSTANCE_ID>` |
+| API ทดสอบ | เปิด (`ENABLE_TEST_API=1`) | ปิด |
+| ค่าใช้จ่าย | ไม่มี | ค่าเช่า GPU |
+
+---
+
+## 12. ความปลอดภัย
+
+- **API key:** Dispatcher แนบ `Authorization: Bearer <AI_API_KEY>` ทุกคำขอ · ค่าอยู่ใน env ฝั่ง server ไม่ส่งถึงเบราว์เซอร์ ไม่อยู่ใน `build-stamp` หรือหน้าใด ไม่เขียนลง log ของเว็บ
+- **ไม่มีความลับใน repository:** `.env` อยู่ใน `.gitignore` · `.env.example` มีแต่ค่าจำลอง · `nginx*.conf` ที่ commit ใช้ไฟล์ `include` ที่ไม่ commit หรือตัวยึด `<AI_API_KEY>` · `vast_instance_*.json` ลบ `extra_env` `jupyter_token` `onstart` `ssh_key` ก่อนเก็บ · token ของ GitHub และ storage state ของ Playwright อยู่นอก repository
+- **บัญชี:** รหัสผ่าน `Hw-test-pass` ใช้เฉพาะโหมดจำลอง เก็บเป็น scrypt hash · session เป็น token สุ่ม 32 ไบต์ใน cookie `HttpOnly` · `SameSite=Lax`
+- **สิทธิ์:** ตรวจที่ server ทุกหน้าและทุก API (ไม่พึ่งการซ่อนปุ่ม) · `staff` ถูกกรองด้วย `unit` ทั้งรายการและ `/items/<id>`
+- **API ทดสอบ:** ปิดเมื่อ `ENABLE_TEST_API` ไม่ใช่ `1` · ต้องมี `X-Test-Key`
+- **SQL:** ใช้ parameter ของ `pg` ทุกคำสั่ง ไม่ต่อสตริงจากข้อมูลผู้ใช้
+- **ชุดวัดผลลับ:** แตก `hidden_eval/` บนเครื่องที่เช่าเท่านั้น ไม่ส่งภาพออกนอกเครื่อง · commit เฉพาะ `manifest.csv`
+- **เครื่องที่เช่า:** เปิดสู่อินเทอร์เน็ตเฉพาะพอร์ต 8080 ของ NGINX · upstream ทุกตัวเป็น `127.0.0.1`
+
+---
+
+## 13. ข้อกำหนดของเว็บเพื่อการตรวจ (ครบ 5 ส่วน)
+
+### ส่วนที่ 1 · การเปิดระบบ
+
+```bash
+cd hw/app
+cp .env.example .env
+docker compose up -d --build
+```
+
+- หลังคำสั่งที่ 3 จบ `GET http://127.0.0.1:3430/api/health` ตอบ `200` พร้อม `{"status":"ok"}` ภายใน **600 วินาที** โดยไม่ต้องแก้ไฟล์ใด (`start.mjs` สร้างตารางและ seed บัญชีเองเมื่อ `db` พร้อม)
+- ค่าใน `hw/app/.env.example` เป็นโหมดจำลอง: `AI_MODE=mock` · `ENABLE_TEST_API=1` · `TEST_KEY=hw-test-key` · `BUG_MODE=0` · `MOCK_DELAY_MS=200` · `STUDENT_TAG=hw-7a-u59f6q` · และค่าของระบบเรา `AI_BASE_URL=http://nginx:8080` · `AI_API_KEY=<ค่าจำลอง>` · `DISPATCH_CONCURRENCY=8` · `UPSTREAMS=127.0.0.1:8101,127.0.0.1:8201` · `VAST_INSTANCE_ID=` (ว่างในโหมดจำลอง)
+- service ใน `docker-compose.yml`: `web` · `db` · `nginx` · `mock-ai-0` · `mock-ai-1` (Dispatcher อยู่ใน `web` จึงไม่มี service อื่น)
+- NGINX โหมดจำลองใช้ `least_conn` + Failover (`proxy_next_upstream error timeout non_idempotent` · `max_fails=1 fail_timeout=10s`) และ `log_format hw` ที่ลงท้าย `hw-7a-u59f6q` เขียนล็อกที่ `hw/app/logs/nginx_access.log` (mount ออกนอก container)
+- ชุด 30 รายการได้สถานะสุดท้ายครบภายใน **60 วินาที** (`MOCK_DELAY_MS=200` · 8 worker → ราว 4 รอบ × 0.2 วินาที)
+
+### ส่วนที่ 2 · บัญชีทดสอบ
+
+รหัสผ่านทุกบัญชี `Hw-test-pass` (ใช้ได้เฉพาะโหมดจำลอง)
+
+| ชื่อผู้ใช้ | บทบาท (`role`) | หน่วยงาน (`unit`) | ในเรื่องนี้ | หน้าที่เข้าได้ | หน้าแรกหลังล็อกอิน |
+|---|---|---|---|---|---|
+| `staff1` | ผู้ส่งงาน (`staff`) | `U1` | พนักงานขายเขตเหนือ | `/submit` · `/results` (เฉพาะ `U1`) · `/items/<id>` ของ `U1` | `/submit` |
+| `staff2` | ผู้ส่งงาน (`staff`) | `U2` | พนักงานขายเขตใต้ | `/submit` · `/results` (เฉพาะ `U2`) · `/items/<id>` ของ `U2` | `/submit` |
+| `reviewer1` | ผู้ตรวจทาน (`reviewer`) | ทุกหน่วยงาน | หัวหน้าเขตขาย | `/results` (ทุกเขต) · `/items/<id>` · แก้ผล · `/report` + CSV | `/results` |
+| `admin1` | ผู้ดูแลระบบ (`admin`) | — | เจ้าหน้าที่ไอที | `/telemetry` เท่านั้น | `/telemetry` |
+
+### ส่วนที่ 3 · ตัวประมวลผลจำลองและ API สำหรับทดสอบ
+
+- `mock-ai-0` (`PORT=8101`) และ `mock-ai-1` (`PORT=8201`) ใช้ API contract เดียวกับฝั่ง GPU (หัวข้อ 5): `POST /v1/detect` · `GET /health` · ใช้เวลา `MOCK_DELAY_MS` มิลลิวินาทีต่อรายการ
+- ผลของโมเดลมาจาก **ชื่อไฟล์** ในช่อง `filename` (ตัด path และนามสกุลออก) ตามรูปแบบจำลองของโจทย์ 10:
+  1. มีคำว่า `poison` → HTTP 500 ทุกครั้ง
+  2. มีคำว่า `fail2` → HTTP 500 เมื่อ `X-Attempt` ≤ 2 · ตอบปกติเมื่อ `X-Attempt` = 3 (ใช้ทดสอบ G5 · ไม่ขึ้นกับว่า NGINX ส่งไป mock ตัวไหน)
+  3. ชื่อขึ้นต้นด้วย `a<cola>_f<fanta>_s<sprite>` (regex `^a(\d+)_f(\d+)_s(\d+)` · มีข้อความต่อท้ายได้ เช่น `a9_f7_s5_a.jpg` → 9, 7, 5) → ใช้ค่านั้น · ชื่อแบบอื่น (เช่น `cooler.jpg`) → `a8_f8_s8`
+  4. สร้าง `raw.boxes` ของแต่ละยี่ห้อเท่ากับจำนวนในชื่อ ทุกกรอบมี `conf` ≥ `conf_threshold` ของ mock จึงได้ `answer` เท่ากับตัวเลขในชื่อไฟล์
+- API ทดสอบ (เปิดเมื่อ `ENABLE_TEST_API=1` · ต้องมี header `X-Test-Key: hw-test-key` ไม่ตรง → `403`)
+
+| API | ผล |
+|---|---|
+| `POST /api/test/reset` | ล้างรายการ ผล ประวัติการแก้ และสถิติ upstream ทั้งหมด (รายงานจึงว่าง) คงบัญชีผู้ใช้ · ตั้ง Dispatcher เป็นทำงาน · ตั้งเลข `data-seq` กลับเป็น 0 (รายการถัดไปได้ `data-seq=1`) |
+| `POST /api/test/dispatcher` body `{"paused": true}` หรือ `{"paused": false}` | หยุดหรือเปิด Dispatcher (ใช้ทดสอบ G4 และ G6: หยุด → ส่งชุด → เปิด) |
+
+### ส่วนที่ 4 · หน้าเว็บและ `data-testid`
+
+| หน้า | เส้นทาง | `data-testid` ที่ต้องมี (ตามโจทย์กลาง) | ของเราเพิ่ม |
+|---|---|---|---|
+| เข้าสู่ระบบ | `/login` | `login-username` · `login-password` · `login-submit` · `login-error` | — |
+| ส่งงาน | `/submit` | `submit-files` (`<input type="file" multiple>` รับ `.jpg` `.jpeg` `.png`) · `submit-urgent` (checkbox) · `submit-send` · `submit-error` | `submit-success` |
+| ผล | `/results` | `result-row` (1 แถวต่อ 1 รายการ) · ปุ่ม `override-open` ในแถว (เฉพาะ `reviewer1`) | `result-open` (ลิงก์ไป `/items/<id>`) · `data-id` |
+| แก้ผล | กล่องโต้ตอบใน `/results` | `override-status` (`<select>`) · `override-reason` · `override-submit` · `override-error` | — |
+| รายละเอียด | `/items/<id>` | — | `item-status` (`data-status`) |
+| รายงานรายวัน | `/report` | `report-date` (`<input type="date">`) · `report-row` (1 แถวต่อ 1 หน่วยงาน) · `report-export-csv` | — |
+| สถานะระบบ | `/telemetry` | `telemetry-pending` · `upstream-row` (1 แถวต่อ 1 upstream) | — |
+| ทุกหน้า | ท้ายหน้า | `build-stamp`: `STUDENT_TAG` (`hw-7a-u59f6q`) · `AI_MODE` · รหัส commit แบบสั้น · เวลา UTC ของเซิร์ฟเวอร์ · instance id ของ Vast.ai (โหมด GPU) | — |
+
+| องค์ประกอบ | แอตทริบิวต์ |
+|---|---|
+| `result-row` | `data-item` (ชื่อไฟล์) · `data-unit` (`U1`/`U2`) · `data-urgent` (`true`/`false`) · `data-status` · `data-original-status` (ว่างจนกว่าจะได้ผล) · `data-seq` (เริ่ม 1 เพิ่มทีละ 1 ทั้งระบบ · ว่างเมื่อยังไม่ถูกหยิบ) · `data-attempts` (`0`–`3`) · `data-upstream` · `data-request-id` · ของเรา `data-id` (= `items.id`) |
+| `report-row` | `data-unit` · `data-ok-rate` (เช่น `60.0` หรือ `NA`) · `data-alert` (`red`/`none`) · `data-total` · `data-n-ok` · `data-n-warn` · `data-n-alert` · `data-n-invalid` · `data-n-error` |
+| `upstream-row` | `data-upstream` (ค่าเดียวกับ `X-Upstream`) · `data-state` (`up`/`down` ตามหัวข้อ 9) · `data-count` (จำนวนคำตอบตั้งแต่ reset) |
+
+- `/results` แสดงทุกรายการที่ผู้ใช้มีสิทธิ์เห็นในหน้าเดียว **ไม่แบ่งหน้า** (อย่างน้อย 300 แถว) เรียง `items.id` มากไปน้อย (รายการใหม่อยู่บน)
+- `/report` เปิดมาเป็นวันนี้ตามเวลา Asia/Bangkok · `total` = `OK` + `WARN` + `ALERT` + `INVALID` + `ERROR`
+- คำขอที่ถูกปฏิเสธแสดงข้อความใน `submit-error` หรือ `override-error` และ **ไม่บันทึกรายการใดในชุดนั้น** · G6 ตอบ HTTP `429` พร้อม `Retry-After` ที่ `POST /api/batches`
+- ผู้ใช้ที่ไม่มีสิทธิ์เข้าหน้า → `redirect('/login?denied=1')` · API → `401` (ไม่มี session) / `403` (บทบาทผิด)
+
+### ส่วนที่ 5 · สิ่งที่ชุดทดสอบของผู้สอนตรวจ (หมวด V · 22 คะแนน · K14)
+
+| รหัส | ทดสอบอะไร | กติกา | คะแนน | กลไกในระบบเรา | ข้อมูลใน TEST-DATA.md |
+|---|---|---|---|---|---|
+| **V1** | เปิดระบบได้ · `/api/health` · ล็อกอินครบ 4 บัญชี · รหัสผิดเข้าไม่ได้ · รายการปกติได้ `OK` | — | 1 | `start.mjs` สร้างตาราง + seed · `login-error` · ชื่อไฟล์ทั่วไปได้ `a8_f8_s8` (T 24 · N 8) → `OK` | หัวข้อ 3 G12 · TC-MOCK-1 |
+| **V2** | R1 ค่าขอบ 3 จุด | R1 | 2 | `rules.ts` ขั้น 2–4 | TC-R1-1 ถึง TC-R1-6 |
+| **V3** | R2 ค่าขอบ 3 จุด | R2 | 2 | `rules.ts` ขั้น 2 (N = 0) | TC-R2-1 · TC-R3-1 · TC-R3-2 |
+| **V4** | R3 ค่าขอบ 3 จุด | R3 | 2 | `rules.ts` ขั้น 3 (N 1–2) | TC-R3-1 ถึง TC-R3-4 |
+| **V5** | R4 ค่าขอบ 3 จุด | R4 | 2 | `rules.ts` ขั้น 1 (T = 0 หรือ T > 45) | TC-R4-1 ถึง TC-R4-6 |
+| **V6** | เข้าหลายเงื่อนไขได้สถานะตามลำดับ | G7 | 1 | ลำดับขั้นใน `rules.ts` | TC-PRI-1 ถึง TC-PRI-5 |
+| **V7** | ขนาดชุด 30 และ 31 · ขนาดรายการพอดีขีดจำกัดและเกิน | G1 · G2 | 1 | `route.ts` ขั้น 3 และ 5 (`n ≤ 30` · `size ≤ 5,242,880`) | TC-G1-* · TC-G2-* |
+| **V8** | ชุดด่วน 5 รายการรับ · 6 ปฏิเสธ · `data-urgent` ถูก | G3 | 1 | `route.ts` ขั้น 4 · `items.urgent` | TC-G3-* |
+| **V9** | หยุด → ปกติ 10 + ด่วน 5 + 5 → เปิด → `data-seq` ไม่มีด่วนติดกันเกิน 4 ขณะมีปกติรอ และด่วนทุกรายการถูกหยิบก่อนปกติรายการที่ 3 | G4 | 1 | picker หัวข้อ 7.2 · `POST /api/test/dispatcher` | TC-G4-1 (ลำดับที่คาด 4-1-4-1-2-8) |
+| **V10** | `fail2` ได้ผลปกติ `data-attempts=3` · `poison` ได้ `ERROR` `data-attempts=3` · รายการอื่นในชุดได้ผลครบ | G5 | 1 | ลองซ้ำในตัว worker + `X-Attempt` | TC-G5-* |
+| **V11** | หยุด → ค้าง 200 รับ · รายการที่ 201 ได้ 429 + `Retry-After: 60` · ชุดด่วนยังรับ | G6 | 1 | `pg_advisory_xact_lock(42)` + สูตร `max(60, ceil((P+n−200)/8)×60)` | TC-G6-* |
+| **V12** | การแก้ผล: สิทธิ์ · เหตุผล 9 · 10 · 11 ตัวอักษร · สถานะเดิมยังอยู่ | G8 | 1 | `[...reason.trim()].length >= 10` · `overrides` append-only · `original_status` ไม่ถูกเขียนทับ | TC-G8-* |
+| **V13** | อัตราปกติและสีแดงที่ค่าขอบ 3 จุด · ไม่นับ `INVALID` · เปลี่ยนตามการแก้ผล (1) · CSV คอลัมน์ถูกและตัวเลขตรงกับ `report-row` (1) | G9 · G10 · G11 | 2 | `tenths` จำนวนเต็ม · `tenths < 600` · CSV ใช้ฟังก์ชันเดียวกับหน้าเว็บ | TC-G9-* · TC-G10-* · TC-G11-1 |
+| **V14** | `staff2` ไม่เห็น `U1` · `admin1` ส่งงานและแก้ผลไม่ได้ · `staff1` เปิด `/telemetry` ไม่ได้ | G12 | 1 | ตรวจบทบาทและ `unit` ที่ server ทุกหน้าและ API | TC-G12-* |
+| **V15** | ส่ง 30 รายการ → `upstream-row` 2 แถว `data-count` > 0 ทั้งคู่ · `nginx_access.log` มี upstream 2 ที่อยู่ | — | 1 | `least_conn` · 8 worker ส่งพร้อมกัน · `upstream_stats` | TC-LB-1 |
+| **V16** | `docker compose stop mock-ai-1` → รอ 10 วินาที → ส่ง 20 รายการ → สถานะสุดท้ายไม่ใช่ `ERROR` ครบ 20 | — | 1 | `proxy_next_upstream error timeout non_idempotent` · `max_fails=1 fail_timeout=10s` · ลองซ้ำ G5 เป็นชั้นที่ 2 | TC-FO-1 |
+| **V17** | เปิดด้วย `BUG_MODE=1` แล้วชุดทดสอบของผู้สอนไม่ผ่านอย่างน้อย 3 กติกา (ในกลุ่ม R1–R4 และ G3–G6) | — | 1 | `BUG_MODE` อ่านใน `lib/rules.ts` ทำให้ผิดที่ค่าขอบ 3 กติกา (ดู `BUGS-SECRET.md`) | — |
+
+V2–V5: ถูกครบ 3 จุดได้ 2 · ผิด 1 จุดได้ 1 · ผิดตั้งแต่ 2 จุดได้ 0 · V13 ได้ส่วนละ 1 · ข้ออื่นได้คะแนนเมื่อผ่านทุกเงื่อนไขในแถว
+
+---
+
+## 14. โครงซอร์สโค้ดใต้ `hw/app/`
+
+```text
+hw/app/
+├── docker-compose.yml     web (:3430) · db · nginx (:8080) · mock-ai-0 · mock-ai-1
+├── .env.example           ค่าโหมดจำลอง (ไม่มีความลับ)
+├── logs/                  nginx_access.log · nginx_error.log ของโหมดจำลอง (mount)
+├── nginx/                 nginx.conf โหมดจำลอง (least_conn · failover · log_format hw · ตรวจ API key)
+├── mock-ai/               mock ของ POST /v1/detect (ชื่อไฟล์ a<c>_f<f>_s<s> · poison · fail2)
+├── web/                   Next.js 15 App Router + TypeScript + pg
+│   ├── start.mjs          ใช้ db/schema.sql + seed 4 บัญชี แล้วเริ่ม server.js
+│   ├── instrumentation.ts เริ่ม Dispatcher ใน process เดียวกับเว็บ
+│   ├── db/schema.sql      ตารางในหัวข้อ 2
+│   ├── lib/rules.ts       R1–R4 · G7 · เพดาน G3 · BUG_MODE
+│   └── app/               /login /submit /results /items/[id] /report /telemetry · api/batches/route.ts · api/health · api/test/*
+├── dashboard/             Live Training Dashboard 1280 × 720 + สคริปต์จับภาพทุก 20 วินาที
+└── ai/                    รันบนเครื่องที่เช่า
+    ├── train/             เตรียม split · เทรน yolo11s.pt · baseline.pt (epoch 3) · best.pt · val_predictions.jsonl
+    ├── serve/             FastAPI micro-batch · nginx.conf · nginx_c1.conf · nginx_c2.conf
+    ├── eval/              วัดชุดวัดผลลับ 200 ภาพผ่าน :8080 ตาม ORDER (คิด answer ด้วยสูตรหัวข้อ 5.4)
+    └── loadgen/           c1 · c2 · c3 · failover → loadgen_raw.jsonl · summary.json · failover_timeline.json
+```
+
+---
+
+## 15. การตีความที่เลือก (ให้โค้ดตรงกับเอกสาร)
+
+| เรื่อง | สิ่งที่เลือก | เหตุผล |
+|---|---|---|
+| ชนิดไฟล์ของ G2 | ตรวจจากนามสกุล `.jpg` `.jpeg` `.png` (ไม่สนตัวพิมพ์) ไม่ตรวจ magic bytes | ชุดทดสอบอาจสร้างไฟล์ขนาดพอดี 5,242,880 ไบต์ที่ไม่ใช่ภาพจริง · mock ใช้แค่ชื่อไฟล์ · ภาพเสียในโหมด GPU ได้ `400` จาก upstream แล้วจบที่ `ERROR` |
+| ลำดับการตรวจที่ `POST /api/batches` | บทบาท → G1 → G3 → G2 → G6 | ผลต่อผู้ใช้เหมือนกัน (ปฏิเสธทั้งชุด) ต่างแค่ข้อความ |
+| เวลา 60 วินาทีของ G5 | `AbortController` ยกเลิกเมื่อครบ 60,000 ms | "เกิน 60 วินาที" ทดสอบที่ 59 / 61 วินาที · จุด 60.000 พอดีเป็นจุดชนของนาฬิกา ไม่ใช้เป็นจุดทดสอบ |
+| `data-upstream` | ค่า `X-Upstream` ทั้งสตริงของครั้งล่าสุดตามที่ได้รับ (อาจมีหลายที่อยู่) | โจทย์กลางให้บันทึกตามที่ได้รับ ไม่สร้างเอง |
+| การเทียบ `conf ≥ conf_threshold` | เทียบเป็นจำนวนเต็มหน่วย 1/10000 | กติกาให้เทียบค่าทศนิยมด้วยจำนวนเต็ม · `conf` มี 4 ตำแหน่ง |
+| เป้าหมายของการแก้ผล | `override-status` มี `OK` `WARN` `ALERT` `INVALID` · `ERROR` แก้ไม่ได้ (ส่งรูปใหม่แทน) | `ERROR` ไม่มีผลของโมเดลให้ตัดสิน และไม่นับในอัตราปกติ |
+| ข้อความต่อท้ายของชื่อไฟล์จำลอง | regex `^a(\d+)_f(\d+)_s(\d+)` อ่านตัวเลขจนหมดแต่ละกลุ่ม ส่วนที่เหลือของชื่อไม่สนใจ | โจทย์ให้ต่อท้ายได้ เช่น `_a` · ชุดทดสอบของเราใช้ `_` คั่นทุกครั้ง |
+
+[p10]: https://github.com/Tuchsanai/Teaching_CWN2026/blob/main/05_Final_Homework/problems/10_coolercheck.md
+[readme]: https://github.com/Tuchsanai/Teaching_CWN2026/blob/main/05_Final_Homework/README.md

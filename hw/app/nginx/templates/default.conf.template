@@ -1,0 +1,39 @@
+# NGINX ของโหมดจำลอง · least_conn + Passive Failover + log_format เดียวกับเครื่องที่เช่า
+# ไฟล์นี้เป็น template ของ image nginx: ${AI_API_KEY} ถูกแทนค่าจาก .env ตอนเริ่ม container (ไม่มี key จริงใน repo)
+log_format hw '$request_id|$msec|$upstream_addr|$upstream_response_time|$request_time|$status|$request_method|$uri|hw-7a-u59f6q';
+
+upstream ai_backend {
+    zone ai_backend 64k;   # share least_conn counters and failover state across all worker processes
+    least_conn;
+    server 127.0.0.1:8101 max_fails=1 fail_timeout=10s;   # GPU 0 group (mock-ai-0)
+    server 127.0.0.1:8201 max_fails=1 fail_timeout=10s;   # GPU 1 group (mock-ai-1)
+    keepalive 32;
+}
+
+server {
+    listen 8080;
+    access_log /var/log/hw/nginx_access.log hw;
+    error_log  /var/log/hw/nginx_error.log warn;
+    client_max_body_size 32m;
+    add_header X-Request-Id $request_id always;
+    add_header X-Upstream   $upstream_addr always;
+
+    location = /nginx-health {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    location / {
+        if ($http_authorization != "Bearer ${AI_API_KEY}") {
+            return 401;
+        }
+        proxy_pass http://ai_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header X-Request-Id $request_id;
+        proxy_connect_timeout 2s;
+        proxy_send_timeout 65s;
+        proxy_read_timeout 65s;
+        proxy_next_upstream error timeout non_idempotent;
+    }
+}
