@@ -39,3 +39,5 @@ hw/test/e2e/.cache/
 # build caches
 *.tsbuildinfo
 .pytest_cache/
+hw/test/e2e/test-results-bug/
+hw/test/e2e/results/

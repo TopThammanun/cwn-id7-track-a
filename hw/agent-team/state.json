@@ -1,0 +1,112 @@
+{
+  "run_id": "run-20261216-7a",
+  "created": "2026-12-16T10:09:21Z",
+  "accounts": {
+    "yolo1": {
+      "cli": "claude",
+      "note": "Claude Code main session (Opus 5.5)"
+    },
+    "yolo2": {
+      "cli": "claude",
+      "note": "Claude sub-agents of the same login"
+    },
+    "cyolo1": {
+      "cli": "codex",
+      "note": "Codex CLI, ChatGPT login"
+    }
+  },
+  "nodes": {
+    "B01": {
+      "status": "ok",
+      "started": "2026-12-16T10:15:15Z",
+      "ended": "2026-12-16T11:03:44Z",
+      "account": "yolo1",
+      "calls": 4
+    },
+    "B02": {
+      "status": "ok",
+      "started": "2026-12-16T10:20:35Z",
+      "ended": "2026-12-16T10:25:52Z",
+      "account": "yolo1",
+      "calls": 1
+    },
+    "B03": {
+      "status": "ok",
+      "started": "2026-12-16T10:15:43Z",
+      "ended": "2026-12-16T10:16:26Z",
+      "account": "yolo1",
+      "calls": 1
+    },
+    "B04": {
+      "status": "ok",
+      "started": "2026-12-16T10:16:29Z",
+      "ended": "2026-12-16T11:08:19Z",
+      "account": "cyolo1, yolo1",
+      "calls": 5
+    },
+    "B05": {
+      "status": "ok",
+      "started": "2026-12-16T10:16:44Z",
+      "ended": "2026-12-16T11:03:27Z",
+      "account": "yolo1",
+      "calls": 2
+    },
+    "B06": {
+      "status": "ok",
+      "started": "2026-12-16T10:09:21Z",
+      "ended": "2026-12-16T10:20:32Z",
+      "account": "yolo1",
+      "calls": 3
+    },
+    "B07": {
+      "status": "ok",
+      "started": "2026-12-16T10:58:48Z",
+      "ended": "2026-12-16T11:01:35Z",
+      "account": "cyolo1",
+      "calls": 1
+    },
+    "B08": {
+      "status": "ok",
+      "started": "2026-12-16T11:01:11Z",
+      "ended": "2026-12-16T11:13:07Z",
+      "account": "cyolo1, yolo2",
+      "calls": 3
+    },
+    "B09": {
+      "status": "ok",
+      "started": "2026-12-16T10:09:59Z",
+      "ended": "2026-12-16T10:34:10Z",
+      "account": "yolo2",
+      "calls": 2
+    },
+    "B10": {
+      "status": "ok",
+      "started": "2026-12-16T10:26:14Z",
+      "ended": "2026-12-16T10:28:47Z",
+      "account": "yolo2",
+      "calls": 1
+    },
+    "B11": {
+      "status": "ok",
+      "started": "2026-12-16T10:25:02Z",
+      "ended": "2026-12-16T10:52:01Z",
+      "account": "yolo2",
+      "calls": 3
+    },
+    "B12": {
+      "status": "ok",
+      "started": "2026-12-16T10:11:00Z",
+      "ended": "2026-12-16T11:20:20Z",
+      "account": "yolo1, yolo2",
+      "calls": 2
+    },
+    "B13": {
+      "status": "ok",
+      "started": "2026-12-16T10:36:12Z",
+      "ended": "2026-12-16T11:51:14Z",
+      "account": "yolo1, yolo2",
+      "calls": 4
+    }
+  },
+  "source": "rebuilt from transcripts by hw/plan/tools/build_ledger.py"
+}

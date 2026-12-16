@@ -157,6 +157,7 @@ def main() -> None:
     ap.add_argument("--session", required=True)
     ap.add_argument("--codex", required=True, help="JSON list of codex runs {node, ts_start, ts_end, jsonl, model, effort, repos}")
     ap.add_argument("--extra", help="JSON list of extra Claude sub-agent runs {node, agent_id} with an explicit role")
+    ap.add_argument("--main-since", help="ignore main-session messages before this UTC time (reading the brief)")
     ap.add_argument("--blocks", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -169,7 +170,10 @@ def main() -> None:
     explicit = {e["agent_id"]: e for e in json.loads(Path(a.extra).read_text(encoding="utf-8"))} if a.extra else {}
 
     # yolo1 = main Claude Code session
-    rows += segments(attribute(messages(root / f"{a.session}.jsonl"), a.repo), "yolo1", None, run_id)
+    main_msgs = messages(root / f"{a.session}.jsonl")
+    if a.main_since:
+        main_msgs = [m for m in main_msgs if m["ts"] >= parse_ts(a.main_since)]
+    rows += segments(attribute(main_msgs, a.repo), "yolo1", None, run_id)
     # yolo2 = Claude sub-agents launched by the main session (same Claude login)
     for t in sorted((root / a.session / "subagents").glob("agent-*.jsonl")):
         aid = t.stem.replace("agent-", "")
@@ -197,8 +201,8 @@ def main() -> None:
                      "input_tokens": usage.get("input_tokens", 0), "cached_input_tokens": usage.get("cached_input_tokens", 0),
                      "cache_write_tokens": usage.get("cache_write_input_tokens", 0),
                      "output_tokens": usage.get("output_tokens", 0), "reasoning_tokens": usage.get("reasoning_output_tokens"),
-                     "cost_usd": None, "status": "ok", "error": None, "prompt_chars": None, "result_chars": None,
-                     "note": c.get("note")})
+                     "cost_usd": None, "status": c.get("status", "ok"), "error": c.get("error"), "prompt_chars": None,
+                     "result_chars": None, "note": c.get("note")})
     rows = [r for r in rows if r["node"].split("#")[0] in ids]
     rows.sort(key=lambda r: r["ts_start"])
 

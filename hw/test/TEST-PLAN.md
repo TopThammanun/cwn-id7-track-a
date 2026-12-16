@@ -1,4 +1,4 @@
-# Test Plan · CoolerCheck (โจทย์ 10 · แทร็ก A) · รุ่น 1.0
+# Test Plan · CoolerCheck (โจทย์ 10 · แทร็ก A) · รุ่น 1.1
 
 - ที่มา: `hw/docs/REQUIREMENTS.md` (FR-01 – FR-19 · BR-G1 – BR-G12 · BR-R1 – BR-R4 · NFR-01 – NFR-09) · `hw/docs/USER-STORIES.md` (US-01 – US-23) · `hw/docs/TEST-DATA.md` · `hw/docs/DESIGN.md` หัวข้อ 7 – 10 และ 13 · ไฟล์โจทย์ `problems/10_coolercheck.md` หัวข้อ 5 และ 9 · ข้อกำหนดของเว็บเพื่อการตรวจ V1 – V17 ใน README กลาง · ผลสำรวจ `hw/test/CHARTERS.md` + `hw/test/EXPLORATION.md`
 - ผู้เขียน: สมาชิก QA ของทีม AI (บล็อก D1 · D2) · วันที่ 16 ธ.ค. 2569 · ผู้ตรวจไขว้ (D3) บันทึกใน `hw/test/PLAN-REVIEW.md`
@@ -13,15 +13,17 @@
 | ระบบที่ทดสอบ | CoolerCheck: พนักงานขายอัปโหลดภาพตู้แช่เป็นชุด → Outbox ใน PostgreSQL → Dispatcher ส่งผ่าน NGINX (`least_conn` + Failover) ไป AI 2 กลุ่ม GPU → นับขวด 3 ยี่ห้อ → สถานะตาม R1 – R4 · G7 → หัวหน้าเขตแก้ผล → รายงานรายวันและ CSV · ไอทีดู `/telemetry` |
 | เป้าหมาย | กติกา 16 ข้อ (G1 – G12 · R1 – R4) ถูกที่เส้นแบ่ง · ทุกบทบาททำได้เฉพาะที่มีสิทธิ์ · ไม่มีรายการหายหรือถูกรับครึ่งชุด · ระบบรับงานต่อได้เมื่อ GPU 1 กลุ่มล่ม · ผ่านเกณฑ์หมวด V ของผู้สอน |
 | สภาพแวดล้อม | เว็บโหมดจำลองบนเครื่องเรา `http://127.0.0.1:3430` (หัวข้อ 3) |
-| เครื่องมือ | Playwright Test `@playwright/test` 1.65.1 (Chromium) ใน `hw/test/e2e` · การสำรวจ (D1) ใช้ `agent-browser` แทน `playwright-cli` |
-| จำนวน Test Case | **46 ข้อ** = กติกากลางและระบบ 26 ข้อ + Test Case ขั้นต่ำของโจทย์หัวข้อ 9 จำนวน 20 ข้อ (★) · P1 = 44 · P2 = 2 |
+| เครื่องมือ | Playwright Test `@playwright/test` 1.65.1 (Chromium) ใน `hw/test/e2e` · `python -m pytest` (TC-AI-1) · `node` ≥ 22 (TC-DASH-1) · การสำรวจ (D1) ใช้ `agent-browser` แทน `playwright-cli` |
+| จำนวน Test Case | **49 ข้อ** = กติกากลางและระบบ 26 ข้อ (`common.spec.ts`) + Test Case ขั้นต่ำของโจทย์หัวข้อ 9 จำนวน 20 ข้อ (★ · `rules.spec.ts`) + FR ที่เหลือ 3 ข้อ (TC-ITEM-1 · TC-AI-1 · TC-DASH-1 · `extra.spec.ts`) · P1 = 45 · P2 = 4 |
 | ผลที่ส่งมอบ | แผนนี้ · `hw/test/PLAN-REVIEW.md` (D3) · `hw/test/e2e/` + `hw/test/TEST-REPORT.md` + `hw/evidence/gif/TC-*.gif` (D4) · `hw/test/BUG-HUNT.md` + `hw/test/evidence/bughunt/` (D5) |
 
 ## 2. ขอบเขต
 
 ### 2.1 อยู่ในขอบเขต (รันตัดสินด้วย Playwright)
 
-- FR-01 – FR-15 ทุกข้อของเว็บในโหมดจำลอง (FR-08 ดูหัวข้อ 6.1) · FR-17 ส่วน NGINX (`least_conn` · Failover · สัญญา `POST /v1/detect` ที่ mock ใช้แบบเดียวกับ GPU)
+- FR-01 – FR-15 ทุกข้อของเว็บในโหมดจำลอง (FR-08 = TC-ITEM-1) · FR-17 ส่วน NGINX (`least_conn` · Failover · สัญญา `POST /v1/detect` ที่ mock ใช้แบบเดียวกับ GPU)
+- FR-16 · FR-17 · FR-18 ส่วนสคริปต์ฝั่ง GPU **แบบออฟไลน์** (TC-AI-1 = `python -m pytest` ใน `hw/app/ai`: helper ของการเทรนกับ trainer ปลอม · `serve/server.py` ตัวจริงกับ stub model · eval / loadgen / summary / failover กับ fake server) · ผลการรันจริงบน GPU เป็นหลักฐานของระยะ M/C ไม่ใช่ของ Test Case นี้
+- FR-19 Live Training Dashboard ในโหมดสาธิต (TC-DASH-1 = `node server.mjs --demo`)
 - BR-G1 – BR-G12 และ BR-R1 – BR-R4 ครบ 16 ข้อ · ค่าขอบของ R1 – R4 ครบทั้ง 18 จุดของตารางค่าขอบในไฟล์โจทย์
 - NFR-03 ส่วนโหมดจำลอง (TC-FO-1) · NFR-04 (TC-ENV-1 · TC-G1-1) · NFR-06 วันเริ่มต้นของรายงาน (TC-G9-1 · TC-G10-1) · NFR-07 ร่องรอย `X-Request-Id` ในล็อก NGINX และ `original_status` ไม่ถูกเขียนทับ (TC-TEL-1 · TC-G8-2) · NFR-09 (`data-testid` ครบ · ทุก TC)
 - `BUG_MODE=1` (FR-15): รันชุดเดียวกันทั้งชุดซ้ำในระยะ D5 · ผู้ทดสอบไม่เปิด `BUGS-SECRET.md` ก่อนสรุปผล
@@ -30,9 +32,9 @@
 
 | เรื่อง | เหตุผล / หลักฐานที่ใช้แทน |
 |---|---|
-| FR-16 เทรน · NFR-02 คุณภาพโมเดล · NFR-08 seed และข้อห้าม | ทำบนเครื่องที่เช่าในระยะ M · ตรวจจาก `hw/results/train/` · `hw/results/quality/` (K-check ของผู้สอน) · ข้อเสนอ P-A3 ในหัวข้อ 11 |
-| FR-17 ส่วน FastAPI Micro-batching บน GPU · FR-18 วัดผล ยิงโหลด Failover จริง · NFR-01 SLO | ระยะ C · `hw/results/serving/summary.json` · `failover_timeline.json` · `evidence/gif/gpu-*.gif` |
-| FR-19 Live Training Dashboard | ใช้เฉพาะช่วง `train`/`eval` บนเครื่องที่เช่า · ข้อเสนอ P-A2 |
+| FR-16 การเทรนจริง · NFR-02 คุณภาพโมเดล · NFR-08 seed และข้อห้าม | ทำบนเครื่องที่เช่าในระยะ M · ตรวจจาก `hw/results/train/` · `hw/results/quality/` (K-check ของผู้สอน) · ข้อเสนอ P-A3 ในหัวข้อ 11 (TC-AI-1 ซ้อมเฉพาะโค้ดแบบออฟไลน์) |
+| FR-17 ส่วน FastAPI Micro-batching บน GPU จริง · FR-18 วัดผล ยิงโหลด Failover จริง · NFR-01 SLO | ระยะ C · `hw/results/serving/summary.json` · `failover_timeline.json` · `evidence/gif/gpu-*.gif` (TC-AI-1 ซ้อมเฉพาะโค้ดแบบออฟไลน์) |
+| FR-19 กับข้อมูลจริงของเครื่องที่เช่า | ใช้เฉพาะช่วง `train`/`eval` · ภาพทุก 20 วินาทีเป็นหลักฐานระยะ M/C (TC-DASH-1 ตรวจหน้าในโหมดสาธิต) |
 | NFR-05 ด้านความลับ (key ไม่อยู่ใน repository · ไม่อยู่ใน JS) | ตรวจด้วยการค้นในการสำรวจ C5 และ `git grep` ตอนปิดงาน (E2) ไม่ใช่ Test Case |
 | เส้นวันที่ 23:59:59 / 00:00:00 เวลาไทย · timeout 60 วินาทีของ G5 · ล้มเหลว 1 ครั้งแล้วสำเร็จ | ตั้งนาฬิกาและหน่วงเวลาของ mock ไม่ได้ · เป็น unit test ตาม TEST-DATA หัวข้อ 3 (G5 · G9) |
 
@@ -41,11 +43,12 @@
 | เรื่อง | ค่า |
 |---|---|
 | วิธีเปิด | `cd hw/app && cp .env.example .env && docker compose up -d --build` (project `coolercheck`) |
-| ค่าใน `.env` | `AI_MODE=mock` · `ENABLE_TEST_API=1` · `TEST_KEY=hw-test-key` · `BUG_MODE=0` (D5 = `1`) · `MOCK_DELAY_MS=200` · `STUDENT_TAG=hw-7a-u59f6q` · `DISPATCH_CONCURRENCY=8` · `UPSTREAMS=127.0.0.1:8101,127.0.0.1:8201` |
-| service | `web` (Next.js 15 + Dispatcher ใน process เดียวกัน · พอร์ต 3430) · `db` (postgres:16) · `nginx` (8080 ใน network · `least_conn` · `max_fails=1 fail_timeout=10s`) · `mock-ai-0` (`127.0.0.1:8101` = กลุ่ม GPU 0) · `mock-ai-1` (`127.0.0.1:8201` = กลุ่ม GPU 1) |
+| ค่าใน `.env` | `AI_MODE=mock` · `ENABLE_TEST_API=1` · `TEST_KEY=hw-test-key` · `BUG_MODE=0` (D5 = `1`) · `MOCK_DELAY_MS=200` · `STUDENT_TAG=hw-7a-u59f6q` · `DISPATCH_CONCURRENCY=16` · `UPSTREAMS=127.0.0.1:8101,127.0.0.1:8201` |
+| service | `web` (Next.js 15 + Dispatcher 16 worker ใน process เดียวกัน · พอร์ต 3430) · `db` (`postgres:16-alpine`) · `nginx` (`nginx:1.27-alpine` + template · 8080 ใน network · `least_conn` + `zone` · `max_fails=1 fail_timeout=10s`) · `mock-ai-0` (`127.0.0.1:8101` = กลุ่ม GPU 0) · `mock-ai-1` (`127.0.0.1:8201` = กลุ่ม GPU 1) · mock ทั้งคู่ใช้ network ของ `nginx` (restart `nginx` แล้วต้อง recreate mock) |
+| เครื่องมือเสริม | Python 3 + `pytest` (TC-AI-1 ใช้แค่ standard library ไม่ต้องมี GPU · torch · ultralytics) · `node` ≥ 22 และ `npm ci` ใน `hw/app/dashboard` (TC-DASH-1 · พอร์ต 3555) |
 | ล็อก | `hw/app/logs/nginx_access.log` (`log_format hw` ช่องสุดท้าย `hw-7a-u59f6q`) |
 | บัญชี | `staff1` (U1) · `staff2` (U2) · `reviewer1` · `admin1` · รหัสผ่าน `Hw-test-pass` |
-| API ทดสอบ | `POST /api/test/reset` · `POST /api/test/dispatcher {"paused": true|false}` · header `X-Test-Key: hw-test-key` |
+| API ทดสอบ | `POST /api/test/reset` · `POST /api/test/dispatcher {"paused": true\|false}` · header `X-Test-Key: hw-test-key` |
 | Playwright | `workers: 1` · `fullyParallel: false` (ชุดเดียวใช้ฐานข้อมูลเดียว) · `timeout` 180 วินาที · viewport และวิดีโอ 1280 × 720 · `locale: th-TH` · `timezoneId: Asia/Bangkok` · `BASE_URL` เริ่มต้น `http://127.0.0.1:3430` |
 
 ## 4. Entry Criteria (เริ่มรันได้เมื่อ)
@@ -55,7 +58,7 @@
 | E1 | เปิดระบบจาก clone ใหม่ตามหัวข้อ 3 แล้ว `GET /api/health` ตอบ `200 {"status":"ok"}` ภายใน 600 วินาที โดยไม่แก้ไฟล์ใด | จับเวลาจาก `docker compose up -d --build` |
 | E2 | `build-stamp` แสดง `hw-7a-u59f6q` · `AI_MODE=mock` · commit ที่จะส่ง | เปิด `/login` |
 | E3 | `POST /api/test/reset` ตอบ `200` 20 ครั้งติดต่อกัน (กันปัญหา A-1 ของการสำรวจ: reset ชนกับ Dispatcher เป็น deadlock) | `curl` วนซ้ำ |
-| E4 | `cd hw/test/e2e && npm ci && npx playwright install chromium` สำเร็จ · มี `ffmpeg` และ `ffprobe` ใน PATH | `npx playwright --version` |
+| E4 | `cd hw/test/e2e && npm ci && npx playwright install chromium` สำเร็จ · มี `ffmpeg` และ `ffprobe` ใน PATH · `python -m pytest --version` ใช้ได้ · `cd hw/app/dashboard && npm ci` สำเร็จ | `npx playwright --version` · `python -m pytest --version` |
 | E5 | ไม่มีชุดอื่นใช้พอร์ต 3430 และไม่มีใครรันชุดทดสอบอื่นกับฐานข้อมูลเดียวกัน (reset ล้างทุกตาราง) | `docker ps` |
 | E6 | ข้อรุนแรงสูงจากการตรวจไขว้ (D3) แก้ครบ | `hw/test/PLAN-REVIEW.md` |
 
@@ -91,7 +94,7 @@
 | TC-G4-1 | BR-G4 · FR-03 · FR-04 · FR-14 | `staff1` · ปกติ 10 (`a9_f9_s9_n_001–010`) · ด่วน 5 (`a9_f9_s9_u_001–005`) · ด่วน 5 (`_006–010`) | ① `POST /api/test/dispatcher {"paused":true}` ② ส่งปกติ 10 ③ ส่งด่วน 5 ④ ส่งด่วน 5 ⑤ `{"paused":false}` ⑥ รอครบ 20 แล้วเรียงแถวตาม `data-seq` | ไม่มีด่วนติดกันเกิน 4 ขณะมีปกติรอ · ด่วนทุกรายการถูกหยิบก่อนปกติรายการที่ 3 · รูปแบบตาม `data-seq` 1 – 20 = `U U U U N U U U U N U U N N N N N N N N` | P1 | V9 |
 | TC-G5-1 | BR-G5 · FR-05 · FR-14 | `staff1` · `fail2_a.jpg` (ชื่อนอกรูปแบบ = `a8_f8_s8` · mock ตอบ 500 เมื่อ `X-Attempt` ≤ 2) | ส่ง 1 ไฟล์ · รอสถานะสุดท้าย | สถานะปกติของรายการ (`OK`) · `data-attempts="3"` | P1 | V10 |
 | TC-G5-2 | BR-G5 · FR-05 · FR-14 | `staff1` · ชุดเดียว `poison_a.jpg` + `a9_f9_s9_1.jpg` + `a8_f6_s6_2.jpg` | ส่ง 3 ไฟล์ · รอทั้ง 3 แถว | `poison_a.jpg` → `ERROR` · `data-attempts="3"` (ไม่มีครั้งที่ 4) · อีก 2 แถว → `OK` | P1 | V10 |
-| TC-G6-1 | BR-G6 · FR-02 · FR-04 | หยุด Dispatcher · `staff1` เติมงานปกติผ่าน API 6 × 30 + 19 = **199** รายการค้าง (`a9_f9_s9_b0`–`b6`) | ① หยุด ② เติม 199 ผ่าน API ③ ส่งปกติ 1 ผ่านหน้าเว็บ (P + n = 200) ④ ส่งปกติอีก 1 (P + n = 201) ⑤ ส่งชุดด่วน 5 | ขั้นที่ ② ชุดสุดท้าย (P + n = 199) รับ · ③ 200 → รับ (`201`) · ④ 201 → HTTP `429` + header `Retry-After: 60` + `submit-error` · ⑤ ชุดด่วนยังรับ (`201`) | P1 | V11 |
+| TC-G6-1 | BR-G6 · FR-02 · FR-04 | หยุด Dispatcher · `staff1` เติมงานปกติผ่าน API 6 × 30 + 19 = **199** รายการค้าง (`a9_f9_s9_b0`–`b6`) | ① หยุด ② เติม 199 ผ่าน API ③ ส่งปกติ 1 ผ่านหน้าเว็บ (P + n = 200) ④ ส่งปกติอีก 1 (P + n = 201) ⑤ ส่งชุดด่วน 5 | ขั้นที่ ② ชุดสุดท้าย (P + n = 199) รับ · ③ 200 → รับ (`201`) · ④ 201 → HTTP `429` + header `Retry-After: 60` + `submit-error` มีข้อความ `Retry-After: 60` · ⑤ ชุดด่วนยังรับ (`201`) · ⑥ `admin1` เปิด `/telemetry` → `telemetry-pending` = `200` (ชุดด่วนไม่นับ) · เปิด Dispatcher คืนใน `finally` | P1 | V11 |
 
 ### 5.4 การแก้ผล G8 (3 ข้อ)
 
@@ -115,14 +118,14 @@
 |---|---|---|---|---|---|---|
 | TC-G12-1 | BR-G12 · FR-07 · FR-12 | `staff1` ส่ง `a8_f6_s6` · `a9_f6_s6` (U1) · `staff2` ส่ง `a7_f6_s6` (U2) | `staff2` เปิด `/results` | ไม่มีแถว `data-unit="U1"` (เห็นเฉพาะแถว U2) | P1 | V14 |
 | TC-G12-2 | BR-G12 · FR-02 · FR-12 | `admin1` เข้าสู่ระบบ | ① เปิด `/submit` · `/results` · `/report` ② `POST /api/batches` ด้วย session ของ `admin1` | ① ถูกพากลับ `/login` ทุกหน้า ② `403` | P1 | V14 |
-| TC-G12-3 | BR-G12 · FR-12 | `staff1` เข้าสู่ระบบ | เปิด `/telemetry` และ `/report` | ถูกพากลับ `/login` ทั้ง 2 หน้า | P1 | V14 |
+| TC-G12-3 | BR-G12 · FR-12 · FR-11 | `staff1` เข้าสู่ระบบ | ① เปิด `/telemetry` และ `/report` ② `GET /api/telemetry` ด้วย session ของ `staff1` | ① ถูกพากลับ `/login` ทั้ง 2 หน้า ② `403` | P1 | V14 |
 
 ### 5.7 Telemetry และ Failover (2 ข้อ)
 
 | รหัส | Requirement | เงื่อนไขก่อน · ข้อมูล | ขั้นตอน | ผลที่คาดหวัง | ระดับ | V |
 |---|---|---|---|---|---|---|
 | TC-TEL-1 | FR-11 · FR-05 · FR-07 · FR-17 (NGINX) · NFR-07 | `staff1` · 30 ไฟล์ `a9_f9_s9_*` | ส่ง 30 ไฟล์ · รอครบ · `admin1` เปิด `/telemetry` · อ่าน `hw/app/logs/nginx_access.log` | `upstream-row` 2 แถว (`127.0.0.1:8101` = GPU 0 · `127.0.0.1:8201` = GPU 1) `data-count` > 0 ทั้งคู่ · `telemetry-pending` = 0 · ล็อกมี `data-request-id` ของทุกแถว และมี upstream ทั้ง 2 ที่อยู่ | P1 | V15 |
-| TC-FO-1 | FR-11 · FR-17 (Failover) · FR-18 (ฉากโหมดจำลอง) · NFR-03 | ระบบปกติ · ชุดทดสอบต้องคืน `mock-ai-1` แม้ข้อนี้ล้ม | ① `docker compose stop mock-ai-1` ② รอ 10 วินาที ③ `staff1` ส่ง 20 ไฟล์ `a9_f9_s9_fo_*` ④ `admin1` เปิด `/telemetry` ⑤ `docker compose start mock-ai-1` | 20 แถวเป็นสถานะสุดท้าย ไม่มี `ERROR` · `/telemetry` แถวของ GPU 1 (`127.0.0.1:8201`) `data-state="down"` | P1 | V16 |
+| TC-FO-1 | FR-11 · FR-17 (Failover) · FR-18 (ฉากโหมดจำลอง) · NFR-03 | ระบบปกติ · ชุดทดสอบต้องคืน `mock-ai-1` แม้ข้อนี้ล้ม · เป็นข้อสุดท้ายของ `common.spec.ts` (หลัง TC-TEL-1) | ① `docker compose stop mock-ai-1` ② รอ 10 วินาที ③ `staff1` ส่ง 20 ไฟล์ `a9_f9_s9_fo_*` ④ `admin1` เปิด `/telemetry` ⑤ `docker compose start mock-ai-1` (ใน `finally`) | 20 แถวเป็น `OK` ไม่มี `ERROR` · `/telemetry` แถวของ GPU 1 (`127.0.0.1:8201`) `data-state="down"` · แถวของ GPU 0 (`127.0.0.1:8101`) `data-state="up"` | P1 | V16 |
 
 ### 5.8 กติกาเฉพาะโจทย์ 10 · Test Case ขั้นต่ำหัวข้อ 9 (20 ข้อ ★)
 
@@ -151,7 +154,15 @@
 | ★ TC-PRI-2 | BR-G7 · BR-R4 · BR-R3 · FR-06 | `a30_f15_s1.jpg` | T 46 · N 1: R4 (`INVALID`) + R3 (`WARN`) | `INVALID` (G7) | P1 | V6 |
 | ★ TC-MOCK-1 | FR-14 · FR-06 | `cooler.jpg` | ชื่อไม่ตรงรูปแบบ → ค่าตั้งต้น `a8_f8_s8` (T 24 · N 8) | `OK` | P1 | — |
 
-รวม 3 + 8 + 4 + 3 + 3 + 3 + 2 + 20 = **46 ข้อ** · P1 44 ข้อ · P2 2 ข้อ (TC-G1-3 · TC-G2-3 ไม่ได้อยู่ในแถว V7 โดยตรง) · TC-MOCK-1 เป็น P1 เพราะเป็นข้อขั้นต่ำของโจทย์
+### 5.9 FR ที่เหลือ: หน้ารายละเอียด · สคริปต์ฝั่ง GPU · Dashboard (3 ข้อ · `extra.spec.ts`)
+
+| รหัส | Requirement | เงื่อนไขก่อน · ข้อมูล | ขั้นตอน | ผลที่คาดหวัง | ระดับ | V |
+|---|---|---|---|---|---|---|
+| TC-ITEM-1 | FR-08 · FR-12 · BR-G12 · FR-14 | reset · `staff1` ส่ง `a9_f7_s5.jpg` (T 21 · N 5 → `OK` · mock ส่ง 21 กรอบ `conf` ≥ 0.25 + 3 กรอบ `conf` 0.1234) | ① รอแถวเป็นสถานะสุดท้าย แล้วกด `result-open` ② อ่านหน้า `/items/<id>` ③ เข้าสู่ระบบเป็น `staff2` แล้วเปิด `/items/<id>` เดิม ④ `staff2` เรียก `GET /api/items/<id>/image` | ② URL = `/items/<id>` · `item-status` `data-status="OK"` · จำนวน 3 ยี่ห้อ (9 · 7 · 5) และรวม 21 · กรอบบนภาพ 21 กรอบ (เฉพาะ `conf` ≥ `conf_threshold`) ③ ถูกพาไป `/login` ④ `403` | P1 | V14 |
+| TC-AI-1 | FR-16 · FR-17 · FR-18 | Python 3 + `pytest` บนเครื่องที่รันชุดทดสอบ · ไม่ต้องมี GPU หรือ torch | รัน `python -m pytest -q -p no:cacheprovider` ใน `hw/app/ai` (หน้าเว็บแสดงผล 25 บรรทัดท้ายเพื่อทำ GIF) | ทุกข้อผ่าน (บรรทัดสรุป `N passed` ไม่มี `failed`/`error`): helper ของการเทรน (`train.py` callback กับ trainer ปลอม · เลือก checkpoint และ `conf_threshold` · `prepare_data.py` กับชุดสังเคราะห์) · `serve/server.py` ตัวจริงกับ stub model (Micro-batching) · eval / loadgen / summary / failover กับ fake server · สูตร R1–R4 และตัวชี้วัดของโจทย์ · **เป็นการซ้อมแบบออฟไลน์** ผลจริงบน GPU เป็นหลักฐานของระยะ M/C | P2 | — |
+| TC-DASH-1 | FR-19 | `node` ≥ 22 · พอร์ต 3555 ว่าง | ① เริ่ม `node server.mjs --demo` ใน `hw/app/dashboard` (`TRACK=A` · `TAG=hw-7a-u59f6q` · `NONCE=u59f6qdhnzm1` · `DASH_PORT=3555`) ② เปิด `http://127.0.0.1:3555/` ที่ 1280 × 720 ③ หยุด server | ② เห็น 4 ช่อง `#p1` – `#p4` (Vast.ai Instances · `nvidia-smi` · กราฟ `train-log.csv`/`val-log.csv` · ความคืบหน้า eval) · `#tag` มี `hw-7a-u59f6q` · หน้ามี nonce `u59f6qdhnzm1` · `#clock` เป็นนาฬิกา UTC `HH:MM:SS` · `#gpus` ไม่ว่าง | P2 | — |
+
+รวม 3 + 8 + 4 + 3 + 3 + 3 + 2 + 20 + 3 = **49 ข้อ** · P1 45 ข้อ · P2 4 ข้อ (TC-G1-3 · TC-G2-3 ไม่ได้อยู่ในแถว V7 โดยตรง · TC-AI-1 · TC-DASH-1 ไม่ได้อยู่ในหมวด V) · TC-MOCK-1 เป็น P1 เพราะเป็นข้อขั้นต่ำของโจทย์ · ลำดับไฟล์ที่ Playwright รัน: `common.spec.ts` → `extra.spec.ts` → `rules.spec.ts`
 
 ---
 
@@ -167,19 +178,19 @@
 | FR-04 | Dispatcher ตาม G4 | TC-G4-1 · TC-G6-1 · TC-G1-1 | เต็ม |
 | FR-05 | เรียก NGINX และลองซ้ำ | TC-G5-1 · TC-G5-2 · TC-TEL-1 (`X-Request-Id` / `X-Upstream` ที่บันทึกตรงกับล็อก) · TC-FO-1 | เต็ม |
 | FR-06 | แปลงผลเป็นสถานะ | TC-R1-1 – TC-R1-6 · TC-R2-1 · TC-R3-1 – TC-R3-4 · TC-R4-1 – TC-R4-6 · TC-PRI-1 · TC-PRI-2 · TC-MOCK-1 | เต็ม |
-| FR-07 | หน้าผล `/results` | TC-G1-1 · TC-G3-1 (`data-urgent`) · TC-G4-1 (`data-seq`) · TC-G5-1 (`data-attempts`) · TC-G8-2 (`data-original-status`) · TC-G12-1 (`data-unit`) · TC-TEL-1 (`data-request-id`) | เต็ม |
-| FR-08 | หน้ารายละเอียด `/items/<id>` | — | **ไม่มี TC ในชุดรัน** · ตรวจแล้วในการสำรวจ C4 ข้อ 11 · ข้อเสนอ P-A1 (เพิ่มขั้นใน TC-G8-2) |
+| FR-07 | หน้าผล `/results` | TC-G1-1 · TC-G3-1 (`data-urgent`) · TC-G4-1 (`data-seq`) · TC-G5-1 (`data-attempts`) · TC-G8-2 (`data-original-status`) · TC-G12-1 (`data-unit`) · TC-TEL-1 (`data-request-id`) · TC-ITEM-1 (`result-open`) | เต็ม |
+| FR-08 | หน้ารายละเอียด `/items/<id>` | TC-ITEM-1 (จำนวน 3 ยี่ห้อ · ผลรวม · กรอบเฉพาะ `conf` ≥ `conf_threshold` · `item-status` · `staff2` เปิดของ U1 ไม่ได้) | เต็ม (ประวัติการแก้ผลบนหน้านี้ยังไม่ถูกตรวจ · ข้อเสนอ P-A1) |
 | FR-09 | แก้ผล (G8) | TC-G8-1 · TC-G8-2 · TC-G8-3 · TC-G9-1 | เต็ม |
 | FR-10 | รายงานรายวันและ CSV | TC-G9-1 · TC-G10-1 · TC-G11-1 | เต็ม |
-| FR-11 | หน้า `/telemetry` | TC-TEL-1 · TC-FO-1 | เต็ม |
-| FR-12 | สิทธิ์ตามบทบาท | TC-AUTH-1 · TC-G8-3 · TC-G12-1 · TC-G12-2 · TC-G12-3 | เต็ม |
+| FR-11 | หน้า `/telemetry` | TC-TEL-1 · TC-FO-1 · TC-G6-1 (`telemetry-pending` = 200) · TC-G12-3 (`/api/telemetry` ของ staff → `403`) | เต็ม |
+| FR-12 | สิทธิ์ตามบทบาท | TC-AUTH-1 · TC-G8-3 · TC-G12-1 · TC-G12-2 · TC-G12-3 · TC-ITEM-1 (`/items/<id>` ของอีกเขต → `/login` · API ภาพ `403`) | เต็ม |
 | FR-13 | `build-stamp` และ health | TC-ENV-1 | เต็ม |
-| FR-14 | โหมดจำลองและ API ทดสอบ | TC-ENV-1 · TC-MOCK-1 · TC-G5-1 (`fail2`) · TC-G5-2 (`poison`) · TC-G4-1 · TC-G6-1 (`/api/test/dispatcher`) · ทุกข้อ (`/api/test/reset`) | เต็ม |
-| FR-15 | `BUG_MODE=1` | ทั้ง 46 ข้อรันซ้ำด้วย `BUG_MODE=1` ในระยะ D5 (EC-4) · รอบปกติ `BUG_MODE=0` ทั้ง 46 ข้อ = "ทำงานถูกทุกข้อ" | เต็ม (ผ่านการรัน D5) |
-| FR-16 | เตรียมข้อมูลและเทรน | — | **ไม่มี TC** · ทำบนเครื่องที่เช่า ไม่มีในโหมดจำลอง · ตรวจจาก `hw/results/train/` · ข้อเสนอ P-A3 |
-| FR-17 | Serving บน 2 GPU | TC-TEL-1 (`least_conn` กระจายงานไป 2 กลุ่ม · สัญญา `POST /v1/detect`) · TC-FO-1 (`proxy_next_upstream` · `max_fails=1`) | บางส่วน (ส่วน NGINX · Micro-batching บน GPU รับรองในระยะ C) |
-| FR-18 | วัดคุณภาพ ยิงโหลด Failover | TC-FO-1 (ฉาก Failover ของ NFR-03 ในโหมดจำลอง) | บางส่วน · ข้อเสนอ P-A3 |
-| FR-19 | Live Training Dashboard | — | **ไม่มี TC** · ใช้ในช่วง `train`/`eval` บนเครื่องที่เช่า · ข้อเสนอ P-A2 |
+| FR-14 | โหมดจำลองและ API ทดสอบ | TC-ENV-1 · TC-MOCK-1 · TC-G5-1 (`fail2`) · TC-G5-2 (`poison`) · TC-ITEM-1 (กรอบ `conf` 0.1234 ไม่ถูกนับ) · TC-G4-1 · TC-G6-1 (`/api/test/dispatcher`) · ทุกข้อ (`/api/test/reset`) | เต็ม |
+| FR-15 | `BUG_MODE=1` | ทั้ง 49 ข้อรันซ้ำด้วย `BUG_MODE=1` ในระยะ D5 (EC-4) · รอบปกติ `BUG_MODE=0` ทั้ง 49 ข้อ = "ทำงานถูกทุกข้อ" | เต็ม (ผ่านการรัน D5) |
+| FR-16 | เตรียมข้อมูลและเทรน | TC-AI-1 (`prepare_data.py` กับชุดสังเคราะห์ · callback ของ `train.py` กับ trainer ปลอม · เลือก checkpoint และ `conf_threshold`) | บางส่วน: ซ้อมโค้ดแบบออฟไลน์ · การเทรนจริงเป็นหลักฐานระยะ M (`hw/results/train/` · ข้อเสนอ P-A3) |
+| FR-17 | Serving บน 2 GPU | TC-TEL-1 (`least_conn` กระจายงานไป 2 กลุ่ม · สัญญา `POST /v1/detect`) · TC-FO-1 (`proxy_next_upstream` · `max_fails=1`) · TC-AI-1 (`serve/server.py` ตัวจริง + stub model: Micro-batching) | บางส่วน: ส่วน NGINX ในโหมดจำลอง + server แบบออฟไลน์ · บน GPU จริงรับรองในระยะ C |
+| FR-18 | วัดคุณภาพ ยิงโหลด Failover | TC-AI-1 (eval · loadgen c1/c2/c3 · `summary.json` · failover กับ fake server) · TC-FO-1 (ฉาก Failover ของ NFR-03 ในโหมดจำลอง) | บางส่วน: ซ้อมแบบออฟไลน์ · ผลจริงเป็นหลักฐานระยะ C (ข้อเสนอ P-A3) |
+| FR-19 | Live Training Dashboard | TC-DASH-1 (โหมดสาธิต: 4 ช่อง · ป้ายเครื่อง · nonce · นาฬิกา UTC) | เต็มสำหรับหน้า · ภาพจริงทุก 20 วินาทีเป็นหลักฐานระยะ M/C |
 
 ### 6.2 BR → Test Case (ค่าขอบ ต่ำกว่า · เท่ากับ · สูงกว่า)
 
@@ -196,13 +207,13 @@
 | BR-G9 | TC-G9-1 (ไม่นับ `INVALID` `ERROR` · `NA` · เปลี่ยนตามการแก้ผล) · TC-G10-1 (ปัด 59.85 → 59.9 · 60.14 → 60.1) · TC-G11-1 |
 | BR-G10 | TC-G10-1 (59.9 `red` · 60.0 `none` · 60.1 `none`) · TC-G9-1 (50.0 `red` → 75.0 `none`) |
 | BR-G11 | TC-G11-1 |
-| BR-G12 | TC-AUTH-1 · TC-G8-3 · TC-G12-1 · TC-G12-2 · TC-G12-3 |
+| BR-G12 | TC-AUTH-1 · TC-G8-3 · TC-G12-1 · TC-G12-2 · TC-G12-3 · TC-ITEM-1 (staff เขตอื่นเปิด `/items/<id>` → `/login` · API ภาพ `403`) |
 | BR-R1 | TC-R1-1 · TC-R1-2 · TC-R1-3 (เส้น T = 10) · TC-R1-4 · TC-R1-5 · TC-R1-6 (เส้น T = 20) |
 | BR-R2 | TC-R2-1 (N 0) · TC-R3-1 (N 1) · TC-R3-2 (N 2) = ตารางค่าขอบเส้น N = 1 ของไฟล์โจทย์ · TC-R4-2 · TC-R4-3 |
 | BR-R3 | TC-R3-2 (N 2) · TC-R3-3 (N 3) · TC-R3-4 (N 4) = เส้น N = 3 · TC-R3-1 (จุดล่าง N 1) · TC-PRI-2 |
 | BR-R4 | TC-R4-1 · TC-R4-2 · TC-R4-3 (เส้น T = 1) · TC-R4-4 · TC-R4-5 · TC-R4-6 (เส้น T = 45) · TC-PRI-2 (T 46) |
 
-**สรุป:** BR 16 / 16 มี TC · FR 16 / 19 มี TC (FR-17 และ FR-18 เป็นบางส่วน) · FR ที่ยังไม่มี TC: FR-08 · FR-16 · FR-19 พร้อมเหตุผลและข้อเสนอในหัวข้อ 11
+**สรุป:** BR 16 / 16 มี TC · FR 19 / 19 มี TC (FR-16 · FR-17 · FR-18 เป็นบางส่วน: โค้ดฝั่ง GPU ซ้อมแบบออฟไลน์ใน TC-AI-1 · การรันจริงเป็นหลักฐานระยะ M/C) · EC-3 = 35 / 35
 
 ### 6.3 Test Case ขั้นต่ำของโจทย์หัวข้อ 9 (20 / 20)
 
@@ -224,7 +235,7 @@
 | V2 (R1) | TC-R1-1 – TC-R1-6 | V11 | TC-G6-1 |
 | V3 (R2) | TC-R2-1 · TC-R3-1 · TC-R3-2 | V12 | TC-G8-1 · TC-G8-2 · TC-G8-3 |
 | V4 (R3) | TC-R3-2 · TC-R3-3 · TC-R3-4 | V13 | TC-G9-1 · TC-G10-1 · TC-G11-1 |
-| V5 (R4) | TC-R4-1 – TC-R4-6 | V14 | TC-G12-1 · TC-G12-2 · TC-G12-3 · TC-G8-3 |
+| V5 (R4) | TC-R4-1 – TC-R4-6 | V14 | TC-G12-1 · TC-G12-2 · TC-G12-3 · TC-G8-3 · TC-ITEM-1 |
 | V6 (G7) | TC-PRI-1 · TC-PRI-2 · TC-R4-2 · TC-R4-3 | V15 | TC-TEL-1 |
 | V7 | TC-G1-1 · TC-G1-2 · TC-G2-1 · TC-G2-2 | V16 | TC-FO-1 |
 | V8 | TC-G3-1 · TC-G3-2 | V17 | ทั้งชุดรันด้วย `BUG_MODE=1` (D5 · EC-4) |
@@ -234,17 +245,17 @@
 
 | US | Test Case | US | Test Case |
 |---|---|---|---|
-| US-01 | TC-AUTH-1 · TC-AUTH-2 | US-13 | TC-G1-1 · TC-G12-1 |
+| US-01 | TC-AUTH-1 · TC-AUTH-2 | US-13 | TC-G1-1 · TC-G12-1 · TC-ITEM-1 |
 | US-02 | TC-G1-1 · TC-G1-2 · TC-G1-3 | US-14 | TC-AUTH-1 · TC-G10-1 · TC-G11-1 (เห็นทั้ง U1 และ U2 ในรายงาน) |
 | US-03 | TC-G2-1 · TC-G2-2 · TC-G2-3 | US-15 | TC-G8-1 · TC-G8-2 · TC-G8-3 |
 | US-04 | TC-G3-1 · TC-G3-2 | US-16 | TC-G9-1 · TC-G10-1 |
 | US-05 | TC-G4-1 | US-17 | TC-G11-1 |
 | US-06 | TC-G5-1 · TC-G5-2 | US-18 | TC-AUTH-1 · TC-G12-2 · TC-G12-3 · TC-TEL-1 |
 | US-07 | TC-G6-1 | US-19 | TC-TEL-1 · TC-FO-1 |
-| US-08 | TC-R1-1 – TC-R1-6 | US-20 | (ระยะ C: `status_agreement`) |
-| US-09 | TC-R2-1 | US-21 | TC-G1-1 (30 ภาพ ≤ 60 วินาที) |
+| US-08 | TC-R1-1 – TC-R1-6 | US-20 | TC-AI-1 (ซ้อมสูตร `status_agreement` แบบออฟไลน์) · ผลจริงระยะ C |
+| US-09 | TC-R2-1 | US-21 | TC-G1-1 (30 ภาพ ≤ 60 วินาที) · TC-AI-1 (loadgen ออฟไลน์) |
 | US-10 | TC-R3-1 – TC-R3-4 | US-22 | ข้อเสนอ P-A1 |
-| US-11 | TC-R4-1 – TC-R4-6 | US-23 | ข้อเสนอ P-A1 |
+| US-11 | TC-R4-1 – TC-R4-6 | US-23 | TC-ITEM-1 (กรอบขวดบนภาพ) |
 | US-12 | TC-PRI-1 · TC-PRI-2 | | |
 
 ---
@@ -254,7 +265,9 @@
 | ชุด | ที่มา | ใช้ใน |
 |---|---|---|
 | บัญชี 4 บัญชี รหัส `Hw-test-pass` | README ข้อกำหนดเว็บส่วนที่ 2 | ทุกข้อ |
-| ภาพ JPG 96 × 54 ชื่อตามรูปแบบจำลอง | สร้างในหน่วยความจำโดย `jpg(name)` / `many(prefix, n)` ใน `hw/test/e2e/tests/helpers.ts` · ไม่ commit ไฟล์ภาพ | ทุกข้อที่ส่งงาน |
+| ภาพ JPG 96 × 54 ชื่อตามรูปแบบจำลอง | สร้างในหน่วยความจำโดย `jpg(name)` / `many(prefix, n)` ใน `hw/test/e2e/tests/helpers.ts` · ไม่ commit ไฟล์ภาพ | ทุกข้อที่ส่งงาน · TC-ITEM-1 ใช้ `a9_f7_s5.jpg` |
+| ชุดซ้อมฝั่ง GPU | `hw/app/ai/tests/` (fake NGINX/upstream `fake_server.py` · `stub_server.py` · export สังเคราะห์ของ Roboflow · trainer ปลอม) · standard library ล้วน | TC-AI-1 |
+| ข้อมูลสาธิตของ Dashboard | `hw/app/dashboard/demo/` (`simulate.mjs` · `sample-a/*.sample.*`) | TC-DASH-1 |
 | ภาพขนาดพอดีไบต์ | `jpg(name, size)` = JPG เดิมแล้วเติม `0x00` ท้ายไฟล์ให้ได้ 5,242,880 / 5,242,881 ไบต์ (5 × 1024 × 1024 = 5,242,880) | TC-G2-1 · TC-G2-2 |
 | GIF 1 × 1 | `gif(name)` | TC-G2-3 |
 | ชื่อไฟล์ G5 | `fail2_a.jpg` · `poison_a.jpg` · `poison_x.jpg` (ชื่อนอกรูปแบบ = `a8_f8_s8`) | TC-G5-1 · TC-G5-2 · TC-G9-1 |
@@ -262,7 +275,7 @@
 | ชุดรายงาน | TC-G10-1: U1 `OK` 82 + `WARN` 55 (ผ่าน API ชุดละ ≤ 30) · U2 `OK` 3 + `WARN` 2 · ตรวจสูตร ⌊(2000 × 82 + 137) ÷ 274⌋ = 599 · ⌊(2000 × 3 + 5) ÷ 10⌋ = 600 · ⌊(2000 × 83 + 138) ÷ 276⌋ = 601 | TC-G9-1 · TC-G10-1 · TC-G11-1 |
 | ค่าขอบ R1 – R4 | ไฟล์โจทย์หัวข้อ 5 และ TEST-DATA หัวข้อ 2 (ชื่อไฟล์เดียวกันทุกตัว) | TC-R* · TC-PRI-* · TC-MOCK-1 |
 
-**รหัสใน TEST-DATA กับรหัสในแผน:** `hw/docs/TEST-DATA.md` ใช้รหัส `TC-G…` ของตัวเองเป็นเลขแถวข้อมูล (เช่น TEST-DATA "TC-G1-1" = ชุด 0 ภาพ แต่ในแผนนี้ TC-G1-1 = ชุด 30 ภาพ) · **รหัสที่ใช้ตัดสินผลคือรหัสในแผนนี้** · การจับคู่: TEST-DATA G1 แถว 0 / 30 / 31 → TC-G1-3 / TC-G1-1 / TC-G1-2 · G2 แถว 5,242,880 / 5,242,881 / `.gif` → TC-G2-1 / TC-G2-2 / TC-G2-3 · G3 แถว 5 / 6 → TC-G3-1 / TC-G3-2 · G4 ฉาก V9 → TC-G4-1 · G5 `fail2` / `poison` → TC-G5-1 / TC-G5-2 · G6 ขั้น 7 – 9 + 14 → TC-G6-1 · G8 9 / 10 / 11 / สิทธิ์ → TC-G8-1 / TC-G8-2 / TC-G8-3 · G10 → TC-G10-1 · G11 → TC-G11-1 · G12 → TC-AUTH-1 · TC-AUTH-2 · TC-G12-1 – 3 · TC-LB-1 → TC-TEL-1 · TC-FO-1 → TC-FO-1
+**รหัสใน TEST-DATA กับรหัสในแผน:** `hw/docs/TEST-DATA.md` ใช้รหัส `TD-…` สำหรับแถวข้อมูล · รหัส `TC-…` มีเฉพาะในแผนนี้และในชื่อ test · **รหัสที่ใช้ตัดสินผลคือรหัส TC ในแผนนี้** · ทุกแถวของ TEST-DATA มีคอลัมน์ "TC ที่รันได้" · การจับคู่หลัก: TD-G1-1 / TD-G1-5 / TD-G1-6 → TC-G1-3 / TC-G1-1 / TC-G1-2 · TD-G2-2 / TD-G2-3 / TD-G2-5 → TC-G2-1 / TC-G2-2 / TC-G2-3 · TD-G3-2 / TD-G3-3 → TC-G3-1 / TC-G3-2 · TD-G4-1 → TC-G4-1 · TD-G5-2 / TD-G5-3 → TC-G5-1 / TC-G5-2 · TD-G6-1 – 3 + TD-G6-8 → TC-G6-1 · TD-G8-1 / TD-G8-2 – 3 / TD-G8-8 → TC-G8-1 / TC-G8-2 / TC-G8-3 · TD-G9-1 · TD-G9-3 · TD-G9-7 · TD-G9-8 → TC-G9-1 · TD-G10-1 – 3 → TC-G10-1 · TD-G11-1 → TC-G11-1 · TD-G12-1 / 2 / 3 / 4 / 5 / 6 → TC-AUTH-1 / TC-AUTH-2 / TC-G12-1 / TC-ITEM-1 / TC-G12-3 / TC-G12-2 · TD-ITEM-1 → TC-ITEM-1 · TD-LB-1 → TC-TEL-1 · TD-FO-1 → TC-FO-1 · TD-R*/TD-PRI-1/TD-PRI-2/TD-MOCK-1 → ★ รหัสเดียวกันที่ขึ้นต้น `TC-`
 
 **กติกาข้อมูล:** ทุกข้อเริ่มด้วย reset ไม่พึ่งผลของข้ออื่น · ห้ามรันข้อที่ต้องใช้รายงานรายวัน (TC-G9-1 · TC-G10-1 · TC-G11-1) ระหว่าง 23:55 – 00:05 เวลาไทย เพราะรายการจะแยกวัน · ไฟล์ทดสอบไม่มีข้อมูลจริงของลูกค้า
 
@@ -271,8 +284,8 @@
 | # | เงื่อนไข | ค่าของแทร็ก A |
 |---|---|---|
 | EC-1 | Test Case ขั้นต่ำของโจทย์ผ่าน 100% | ★ 20 / 20 ผ่าน |
-| EC-2 | Test Case ทั้งหมดผ่าน ≥ 95% และไม่มีข้อที่ล้มซึ่งจัดเป็น "เว็บผิด" ความรุนแรงสูง | ผ่าน ≥ 44 / 46 (46 × 0.95 = 43.7 → 44) · "เว็บผิด" สูง = 0 |
-| EC-3 | ทุก FR และ BR ใน `REQUIREMENTS.md` มี Test Case ≥ 1 ข้อ | 35 / 35 (FR 19 + BR 16) · **สถานะตอนเขียนแผน 32 / 35**: FR-08 · FR-16 · FR-19 ยังไม่มี TC (หัวข้อ 6.1) → ต้องรับข้อเสนอ P-A1 – P-A3 หรือบันทึกเป็นข้อยกเว้นใน `DELIVERY.md` |
+| EC-2 | Test Case ทั้งหมดผ่าน ≥ 95% และไม่มีข้อที่ล้มซึ่งจัดเป็น "เว็บผิด" ความรุนแรงสูง | ผ่าน ≥ 47 / 49 (49 × 0.95 = 46.55 → 47) · "เว็บผิด" สูง = 0 |
+| EC-3 | ทุก FR และ BR ใน `REQUIREMENTS.md` มี Test Case ≥ 1 ข้อ | **35 / 35 = 100%** (FR 19 / 19 + BR 16 / 16 · หัวข้อ 6.1 – 6.2) · FR-16 · FR-17 · FR-18 ครอบด้วยการซ้อมแบบออฟไลน์ (TC-AI-1) และส่วนที่รันจริงบน GPU เป็นหลักฐานระยะ M/C |
 | EC-4 | เปิด `BUG_MODE=1` แล้วชุดทดสอบจับบั๊กที่ฝังไว้ได้ | ≥ 3 จาก 3 (นับจากผลรันใน `hw/test/evidence/bughunt/`) |
 | EC-5 | ความเร็วโหมดจำลอง | TC-G1-1: 30 ภาพเป็นสถานะสุดท้ายใน ≤ 60 วินาที · `/api/health` ตอบภายใน ≤ 600 วินาทีหลัง `docker compose up -d --build` จาก clone ใหม่ |
 
@@ -303,31 +316,34 @@ RESULTS_FILE=../evidence/bughunt/results.json OUTPUT_DIR=../evidence/bughunt/tes
 | ระดับ | ความเสี่ยง | ผลกระทบ | การรับมือ |
 |---|---|---|---|
 | สูง | reset ชนกับ Dispatcher เป็น deadlock (พบในการสำรวจ A-1 บน commit `b2c029c` · 5 / 40 ครั้ง) | ทุกข้อเริ่มด้วย reset · ข้อมูลเก่าค้างทำให้ `data-seq` และรายงานเพี้ยน · ชุดทดสอบของผู้สอนก็เจอ | ตรวจว่าการแก้ใน `route.ts` ถูก commit · E3 · `reset()` ใน `helpers.ts` ตรวจ `200` ทุกครั้ง |
-| สูง | TC-FO-1 หยุด `mock-ai-1` ของชุดที่ใช้ร่วมกัน | ถ้าข้อนี้ล้มกลางทางแล้วไม่เปิดคืน ข้อถัดไปทุกข้อได้ upstream เดียว · TC-TEL-1 ล้ม | เปิดคืนใน `finally` · รัน TC-FO-1 เป็นข้อสุดท้ายของไฟล์ · ตรวจ `docker compose ps` หลังจบชุด |
-| กลาง | GIF ยาวเกิน 20 วินาที (TC-G6-1 · TC-G10-1 · TC-FO-1 ใช้เวลาเตรียมข้อมูลนาน) | ถูกเร่งความเร็วจนอ่านยาก · GIF รวม 46 ไฟล์ต้อง ≤ 90 MB (เฉลี่ย ≤ 1.9 MB) | เตรียมข้อมูลจำนวนมากผ่าน API (ไม่อัดภาพ) · `make-gifs.mjs` ลดสีเมื่อเกิน 3 MB · ตรวจขนาดรวมก่อนส่ง |
+| สูง | TC-FO-1 หยุด `mock-ai-1` ของชุดที่ใช้ร่วมกัน | ถ้าข้อนี้ล้มกลางทางแล้วไม่เปิดคืน ข้อถัดไปทุกข้อได้ upstream เดียว · TC-TEL-1 ล้ม | เปิดคืนใน `finally` · TC-FO-1 เป็นข้อสุดท้ายของ `common.spec.ts` (หลัง TC-TEL-1) · ตรวจ `docker compose ps` หลังจบชุด · ห้าม restart `nginx` เดี่ยว ๆ (mock ใช้ network ของ `nginx` ต้อง recreate ทั้ง 3 ตัว) |
+| กลาง | GIF ยาวเกิน 20 วินาที (TC-G6-1 · TC-G10-1 · TC-FO-1 · TC-AI-1 ใช้เวลานาน) | ถูกเร่งความเร็วจนอ่านยาก · GIF รวม 49 ไฟล์ต้อง ≤ 90 MB (เฉลี่ย ≤ 1.8 MB) | เตรียมข้อมูลจำนวนมากผ่าน API (ไม่อัดภาพ) · TC-AI-1 แสดงเฉพาะผลสรุปบนหน้า · `make-gifs.mjs` ลดสีเมื่อเกิน 3 MB · ตรวจขนาดรวมก่อนส่ง |
+| กลาง | TC-AI-1 ต้องมี Python + `pytest` และใช้เวลา ~40 วินาที (การซ้อม end-to-end) | เครื่องที่ไม่มี `pytest` ล้มข้อนี้ทั้งที่โค้ดถูก (จัดเป็น "สคริปต์ผิด"/สภาพแวดล้อม) | ตรวจใน E4 · timeout ของ test 300 วินาที |
 | กลาง | `hw/app/logs/nginx_access.log` เป็นไฟล์เดียวต่อเนื่อง ไม่ล้างตอน reset (NFR-07) | TC-TEL-1 อาจเจอบรรทัดของรอบก่อน | ตรวจด้วย `request_id` ของแถวในรอบนี้เท่านั้น ไม่นับจำนวนบรรทัดทั้งไฟล์ |
 | กลาง | รายงานใช้วันที่เวลาไทยของเครื่อง | รันคร่อมเที่ยงคืนแล้วรายการแยกวัน | ห้ามรันกลุ่ม 5.5 ระหว่าง 23:55 – 00:05 |
-| ต่ำ | ไฟล์เสียที่ชื่อ `.jpg` ผ่านด่าน (สำรวจ A-2) | ไม่กระทบ TC ในชุดรัน · กระทบลูกค้าในโหมด GPU | ตัดสินใจกับทีม · ข้อเสนอ P-A4 |
+| ต่ำ | ไฟล์เสียที่ชื่อ `.jpg` ผ่านด่าน (สำรวจ A-2) | แก้บางส่วนแล้ว: เว็บปฏิเสธเมื่อ MIME ของเบราว์เซอร์ระบุชนิดอื่นและเมื่อไฟล์ 0 ไบต์ · ไฟล์ที่ MIME ว่าง/`application/octet-stream` ยังผ่าน (ไม่ตรวจ magic bytes) แล้วจบที่ `ERROR` ในโหมด GPU | ข้อเสนอ P-A4 |
 | ต่ำ | Playwright ทำงานกับฐานข้อมูลเดียว (`workers: 1`) | ชุดเต็มใช้เวลานาน (~10 – 15 นาที) | ยอมรับ · ห้ามเพิ่ม workers |
 
 ## 11. ข้อเสนอเพิ่ม (ยังไม่อยู่ในชุดรัน)
 
-ข้อเหล่านี้ยัง **ไม่นับ** ใน 46 ข้อ และไม่มี GIF · ถ้าทีมรับข้อใด ต้องเพิ่ม test ใน `hw/test/e2e/tests/` และ GIF ก่อนย้ายเข้าหัวข้อ 5
+ข้อเหล่านี้ยัง **ไม่นับ** ใน 49 ข้อ และไม่มี GIF · ถ้าทีมรับข้อใด ต้องเพิ่ม test ใน `hw/test/e2e/tests/` และ GIF ก่อนย้ายเข้าหัวข้อ 5
+
+**ย้ายเข้าชุดรันแล้ว (รุ่น 1.1):** P-A1 ส่วนหน้ารายละเอียดและสิทธิ์ข้ามเขต → **TC-ITEM-1** · P-A2 → **TC-DASH-1** · การซ้อมโค้ดของ FR-16 – FR-18 แบบออฟไลน์ → **TC-AI-1** (P-A3 ยังเหลือส่วนที่ตรวจไฟล์ผลจริงหลังระยะ M/C)
 
 | รหัสข้อเสนอ | Requirement ที่ปิดช่องว่าง | ขั้นตอน | ผลที่คาดหวัง | เหตุผล |
 |---|---|---|---|---|
-| P-A1 | FR-08 · BR-G8 (เก็บผู้แก้และเวลา) · US-22 · US-23 | ต่อท้าย TC-G8-2: `reviewer1` กด `result-open` ของแถวที่แก้ → `/items/<id>` · แล้ว `staff2` เปิด `/items/<id>` เดียวกัน (รายการของ U1) | `item-status` `data-status` = สถานะใหม่ · เห็นจำนวน 3 ยี่ห้อ · ประวัติ 1 แถว: `reviewer1` · เดิม → ใหม่ · เหตุผล · เวลา · `staff2` ไม่เห็นข้อมูลรายการ (`404` หรือ `/login`) | ปิด FR-08 โดยไม่ต้องเพิ่ม GIF ใหม่ |
-| P-A2 | FR-19 | เปิด `hw/app/dashboard` ในโหมดสาธิต (`demo/`) ด้วย Playwright ที่ 1280 × 720 | มี 4 ช่อง (Vast.ai Instances · `nvidia-smi` 2 GPU · กราฟ loss/ตัวชี้วัด · ความคืบหน้า `eval`) · มุมจอมีนาฬิกา UTC · nonce `u59f6qdhnzm1` · commit · `phase` | ปิด FR-19 ด้วย test หน้าเว็บจริง |
-| P-A3 | FR-16 · FR-18 | test อ่านไฟล์ผล (หลังระยะ M/C): `results/train/train-config.json` · `split.json` · `results/quality/*predictions.jsonl` · `results/serving/summary.json` · `failover_timeline.json` | `seed` = 1561149612 · epoch ≥ 10 · split 1,547 + 486 · predictions 200 บรรทัด × 2 รุ่น · มี c1 c2 c3 · error ช่วง [40, 90) = 0 | ปิด FR-16 · FR-18 ด้วยหลักฐานที่ตรวจซ้ำได้ |
-| P-A4 | BR-G2 (ชนิดไฟล์จากเนื้อไฟล์) | ส่ง `a8_f8_s8_fake.jpg` ที่เป็น GIF · ไฟล์ข้อความ · ไฟล์ 0 ไบต์ | ปฏิเสธทั้งชุด · 0 แถว | ผลสำรวจ A-2 · ใช้เมื่อทีมเพิ่มการตรวจ magic bytes |
+| P-A1 (ส่วนที่เหลือ) | BR-G8 (เก็บผู้แก้และเวลา) · US-22 | ต่อท้าย TC-G8-2: `reviewer1` กด `result-open` ของแถวที่แก้ → `/items/<id>` | `item-status` `data-status` = สถานะใหม่ · ประวัติ 1 แถว: `reviewer1` · เดิม → ใหม่ · เหตุผล · เวลา | ตรวจประวัติการแก้ผลบนหน้ารายละเอียด (TC-ITEM-1 ยังไม่ได้แก้ผลก่อนเปิดหน้า) |
+| P-A3 | FR-16 · FR-18 (ผลจริง) | test อ่านไฟล์ผล (หลังระยะ M/C): `results/train/train-config.json` · `split.json` · `results/quality/*predictions.jsonl` · `results/serving/summary.json` · `failover_timeline.json` | `seed` = 1561149612 · epoch ≥ 10 · split 1,547 + 486 · predictions 200 บรรทัด × 2 รุ่น · มี c1 c2 c3 · error ช่วง [40, 90) = 0 | TC-AI-1 ซ้อมโค้ดแบบออฟไลน์เท่านั้น · ข้อนี้ตรวจหลักฐานการรันจริงซ้ำได้ |
+| P-A4 | BR-G2 (ชนิดไฟล์และไฟล์ว่าง) | ส่ง `a8_f8_s8_fake.jpg` ที่เป็น GIF ด้วย MIME `image/gif` · ไฟล์ข้อความชื่อ `.jpg` ด้วย MIME `text/plain` · ไฟล์ 0 ไบต์ (TEST-DATA TD-G2-7 · TD-G2-8) | ปฏิเสธทั้งชุด · 0 แถว | โค้ดตรวจ MIME และ 0 ไบต์แล้ว (`imageProblem()`) แต่ยังไม่มี TC ที่รันได้ |
 | P-A5 | BR-G1 · BR-G2 · BR-G3 (จุดที่ตาราง BR ระบุแต่ชุดรันไม่ครอบ) | ชุด 1 ภาพ · 29 ภาพ · ภาพ 5,242,879 ไบต์ · ชุดด่วน 4 ภาพ | รับทุกกรณี | ครบค่าขอบ 3 จุดของ BR ทุกข้อ |
 | P-A6 | BR-G6 (สูตร `Retry-After`) | ต่อจาก TC-G6-1 ผ่าน API: ปกติ 8 · 9 · 16 · 17 ตอน P = 200 | `429` และ `Retry-After` 60 · 120 · 120 · 180 | ยืนยันสูตร ⌈(P + n − 200) ÷ 8⌉ × 60 (สำรวจ C3 ผ่านแล้ว) |
 | P-A7 | BR-G4 (ไม่มีปกติรอ) | หยุด → ด่วน 5 + ด่วน 1 → เปิด | `data-seq` 1 – 6 เป็นด่วนทั้งหมด | ครบกรณี "ไม่มีปกติรอ → ด่วนติดกันกี่รายการก็ได้" |
 | P-A8 | FR-14 · NFR-07 (ความทนของ reset) | reset 20 ครั้งติดกันขณะ Dispatcher ว่าง และ 5 ครั้งระหว่างประมวลผลชุด 30 ภาพ | ทุกครั้ง `200` · หลัง reset ไม่มีแถวเหลือ · `data-seq` ใหม่เริ่มที่ 1 | กันการถดถอยของ A-1 |
-| P-A9 | FR-11 (upstream ล่มทั้งหมด) | หยุด `mock-ai-0` และ `mock-ai-1` → ส่ง 1 ภาพ → `/telemetry` | `ERROR` · `data-attempts="3"` · `upstream-row` ยังเป็น 2 แถว ทั้งคู่ `down` | ผลสำรวจ A-5 (ตอนนี้มีแถวที่ 3 `ai_backend`) |
+| P-A9 | FR-11 (upstream ล่มทั้งหมด) | หยุด `mock-ai-0` และ `mock-ai-1` → ส่ง 1 ภาพ → `/telemetry` | `ERROR` · `data-attempts="3"` · `upstream-row` ยังเป็น 2 แถว ทั้งคู่ `down` | ผลสำรวจ A-5 (เดิมมีแถวที่ 3 `ai_backend`) · โค้ดปัจจุบันใช้เฉพาะค่า `host:port` ของ `X-Upstream` แล้ว ข้อนี้กันการถดถอย |
 
 ## 12. ประวัติการแก้
 
 | รุ่น | วันที่ | สิ่งที่เปลี่ยน |
 |---|---|---|
 | 1.0 | 16 ธ.ค. 2569 | ร่างแรก 46 ข้อ ตามรายการ Test Case ที่ทีมใช้รัน Playwright · Traceability FR/BR · ข้อเสนอ P-A1 – P-A9 จากผลสำรวจ C1 – C6 |
+| 1.1 | 16 ธ.ค. 2569 | เพิ่ม TC-ITEM-1 · TC-AI-1 · TC-DASH-1 (`extra.spec.ts`) → 49 ข้อ · EC-3 = 35 / 35 · TC-G6-1 ตรวจ `telemetry-pending` และข้อความ `Retry-After` · TC-G12-3 ตรวจ `/api/telemetry` `403` · TC-FO-1 ตรวจแถว GPU 0 เป็น `up` · `DISPATCH_CONCURRENCY` 8 → 16 · รหัสของ TEST-DATA เปลี่ยนเป็น `TD-…` · ย้าย P-A1 (บางส่วน) P-A2 ออกจากข้อเสนอ |
