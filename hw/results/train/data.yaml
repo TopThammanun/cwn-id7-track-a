@@ -1,0 +1,9 @@
+# CoolerCheck hw-7a-u59f6q: Roboflow soda-bottles v4, train + valid only (test not used)
+path: /root/hw/data/coolercheck
+train: train/images
+val: valid/images
+nc: 3
+names:
+  0: coca-cola
+  1: fanta
+  2: sprite

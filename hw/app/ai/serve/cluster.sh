@@ -307,8 +307,9 @@ cmd_apikey() {
   [ -n "${AI_API_KEY:-}" ] || die "export AI_API_KEY=<the same key as AI_API_KEY in the web .env> first"
   echo "$AI_API_KEY" | grep -Eq '^[A-Za-z0-9._~+/=-]{16,200}$' || die "AI_API_KEY must be 16-200 chars of [A-Za-z0-9._~+/=-]"
   mkdir -p "$(dirname "$KEY_INCLUDE")"
+  # "Bearer <key>" longer than ~40 chars does not fit the default 64-byte map hash bucket (nginx -t: could not build map_hash)
   ( umask 077
-    printf 'map $http_authorization $hw_api_key_ok {\n    default 0;\n    "Bearer %s" 1;\n}\n' "$AI_API_KEY" > "$KEY_INCLUDE"
+    printf 'map_hash_bucket_size 256;\nmap $http_authorization $hw_api_key_ok {\n    default 0;\n    "Bearer %s" 1;\n}\n' "$AI_API_KEY" > "$KEY_INCLUDE"
     printf '%s\n' "$AI_API_KEY" > "$RUN/api_key" )
   chmod 600 "$KEY_INCLUDE" "$RUN/api_key"
   say "API key written to $KEY_INCLUDE and $RUN/api_key (chmod 600, not printed)"

@@ -4,9 +4,9 @@
 |---|---|
 | `quality/manifest.csv` | มีแล้ว · คัดจาก `t0_kit/hidden_eval` (เฉพาะ `id,sha256` 200 แถว · ไม่ commit ไฟล์ input) |
 | `answers/` | มีแล้ว · คำตอบของ AI แต่ละขั้น (คู่กับ `hw/PROMPTS.md`) |
-| `train/` (`DATA-CARD.md` · `split.json` · `train-config.json` · `train-log.csv` · `val-log.csv` · `curves.png` · `model-card.json` · `val_predictions.jsonl` · `COMPARE.md` · `data.yaml` · asset `best.pt` และ `baseline.pt` ใน Release `hw-final`) | ยังไม่มี · เขียนลง `~/hw/results/` บนเครื่องที่เช่าขณะรัน (ระยะ M) แล้วคัดลอกกลับโดยไม่แก้ไฟล์ |
-| `quality/baseline_predictions.jsonl` · `quality/predictions.jsonl` | ยังไม่มี · ระยะ C2 |
-| `serving/` · `deploy/E2E.md` | ยังไม่มี · ระยะ C1 · C3–C5 |
-| `cost.md` | ยังไม่มี · ระยะ E1 (จาก `vast_billing.csv`) |
+| `train/` (`DATA-CARD.md` · `split.json` · `data.yaml` · `train-config.json` · `train-log.csv` · `val-log.csv` · `curves.png` · `model-card.json` · `val_predictions.jsonl` · `val_summary.json` · `COMPARE.md`) | มีแล้ว · เขียนบนเครื่องที่เช่า (Vast.ai `66270016`) ขณะรัน แล้วคัดลอกกลับโดยไม่แก้ไฟล์ · sha256 ตรงกับ heartbeat ล่าสุด · `best.pt` และ `baseline.pt` อยู่ใน Release `hw-final` |
+| `quality/baseline_predictions.jsonl` · `quality/predictions.jsonl` | มีแล้ว · 200 บรรทัดต่อไฟล์ · ระยะ C2 |
+| `serving/` (`loadgen_raw.jsonl.gz` · `nginx_access.log` · `nginx_error.log` · `nginx*.conf` · `summary.json` · `failover_timeline.json` · `SERVING.md`) · `deploy/E2E.md` | มีแล้ว · ระยะ C1 · C3–C5 · `loadgen_raw.jsonl` 144 MB เกิน 50 MB จึง commit เป็น `.gz` (sha256 ใน heartbeat เป็นของไฟล์ก่อนบีบ · `gzip -dc` แล้วได้ค่าเดียวกัน) |
+| `cost.md` | ยังไม่มี · รอ `vast_billing.csv` (บิลออกหลังลบเครื่อง 1–24 ชั่วโมง) |
 
 ขั้นตอนวันเช่าเครื่องอยู่ใน [`hw/app/ai/README.md`](../app/ai/README.md) · หลักฐานสดอยู่ใน branch `evidence-live`

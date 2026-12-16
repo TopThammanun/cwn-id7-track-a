@@ -1,0 +1,51 @@
+{
+  "tag": "hw-7a-u59f6q",
+  "evaluated_utc": "2026-12-16T19:18:48.437Z",
+  "file": "val_predictions.jsonl",
+  "baseline": {
+    "n": 486,
+    "status_matches": 448,
+    "status_agreement": 92.2,
+    "wape_cola": 11.7,
+    "wape_fanta": 8.1,
+    "wape_sprite": 13.0,
+    "wape_total": 7.9,
+    "null_answers": 0,
+    "status_transitions": {
+      "ALERT->ALERT": 125,
+      "ALERT->WARN": 24,
+      "OK->OK": 206,
+      "OK->WARN": 11,
+      "WARN->ALERT": 3,
+      "WARN->WARN": 117
+    },
+    "conf_threshold": 0.5,
+    "imgsz": 960,
+    "errors": 0,
+    "problems": []
+  },
+  "trained": {
+    "n": 486,
+    "status_matches": 473,
+    "status_agreement": 97.3,
+    "wape_cola": 6.3,
+    "wape_fanta": 4.5,
+    "wape_sprite": 6.3,
+    "wape_total": 5.0,
+    "null_answers": 0,
+    "status_transitions": {
+      "ALERT->ALERT": 144,
+      "ALERT->WARN": 5,
+      "OK->OK": 210,
+      "OK->WARN": 7,
+      "WARN->ALERT": 1,
+      "WARN->WARN": 119
+    },
+    "conf_threshold": 0.5,
+    "imgsz": 960,
+    "errors": 0,
+    "problems": []
+  },
+  "delta_status_agreement": 5.1,
+  "delta_status_matches": 25
+}

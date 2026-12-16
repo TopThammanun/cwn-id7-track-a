@@ -1,13 +1,13 @@
 # DELIVERY · CoolerCheck (แทร็ก A ข้อ 10 · YOLO11s)
 
-ป้ายเครื่อง `hw-7a-u59f6q` · เลขผู้สอบ 7 · ธรรมนูญ อ้ายคำแดง · สถานะ ณ 16 ธันวาคม 2569
+ป้ายเครื่อง `hw-7a-u59f6q` · เลขผู้สอบ 7 · ธรรมนูญ อ้ายคำแดง · สถานะ ณ 17 ธันวาคม 2569 (หลังเช่า GPU)
 
 ## 1. สรุปผู้บริหาร
 
 - **ส่งมอบแล้ว (ทดสอบผ่าน):** เว็บโหมดจำลองครบตาม "ข้อกำหนดของเว็บเพื่อการตรวจ" · เปิดด้วย 3 คำสั่งจาก clone ใหม่ได้ `/api/health` ใน 91 วินาที · Playwright **50/50 ผ่าน** (รวม Test Case ขั้นต่ำของโจทย์ 20/20) พร้อม GIF ทุกข้อ · โหมด `BUG_MODE=1` ถูกชุดทดสอบจับได้ 3 กติกาจาก 3 (R1 · R4 · G3) · unit test ของเว็บ 72/72 (กติกา + G5 timeout) · ซ้อมสคริปต์ฝั่ง GPU แบบออฟไลน์ 27/27
-- **พร้อมใช้แต่ยังไม่ได้รันจริง:** สคริปต์ระยะ M และ C ใน `hw/app/ai/` (เทรน · serving 2 GPU หลัง NGINX · วัดผลชุดลับ · loadgen · failover) และ Live Training Dashboard ใน `hw/app/dashboard/` · ผ่านการซ้อมกับเซิร์ฟเวอร์ปลอมและ NGINX จริงใน Docker แล้ว แต่ยังไม่ได้รันบน GPU
-- **ยังไม่ได้ทำ:** การเช่า GPU บน Vast.ai (ระยะ M · C · E1 และหลักฐานใน branch `evidence-live` นอกจากไฟล์ `TAG`) ตามที่ได้รับมอบหมายให้เว้นไว้ก่อน · ผลคุณภาพบนชุดวัดผลลับ ความจุ และ Failover บน GPU จึงยังไม่มี
-- **ข้อสรุป:** เว็บและชุดทดสอบ **ส่งมอบได้** ตาม Exit Criteria ทั้ง 6 ข้อของ Test Plan · ระบบทั้งระบบ **ยังส่งมอบไม่ได้** จนกว่าจะเช่า GPU แล้วได้หลักฐานของ NFR ด้านคุณภาพโมเดลและ Serving (หัวข้อ 5)
+- **รันบน GPU จริงแล้ว (16 ธ.ค. 2569 18:55–20:14 UTC · Vast.ai `66270016` · 2× RTX 3090 · Adelaide, Australia):** เทรน YOLO11s 60 epoch ใน 15.9 นาที · validation `status_agreement` **97.3** (Baseline epoch 3 = 92.2 · +5.1) · ชุดวัดผลลับตอบครบ 200/200 ทั้ง 2 โมเดล ไม่มี error · ความจุ `c1` 64 · `c2` 96 · `c3` **192** คนพร้อมกันภายใต้ SLO · Failover **ผ่าน** (error ทุกช่วง = 0) · `selfcheck.py` PASS · ต่อเว็บโหมด GPU ส่ง 10 รายการแรกของ `ORDER` ได้สถานะครบ · GIF ฉาก GPU 3 ไฟล์ · หลักฐานสดใน `evidence-live` 652 heartbeat · timelapse · วิดีโอย้อนตรวจ · sha256 ของไฟล์ผลและ weights ตรงกับ heartbeat ล่าสุด
+- **ยังค้าง:** `vast_billing.csv` (ออกหลังลบเครื่อง 1–24 ชั่วโมง) · `results/cost.md` · tag และ Release `hw-final`
+- **ข้อสรุป:** เว็บและชุดทดสอบ **ส่งมอบได้** ตาม Exit Criteria ทั้ง 6 ข้อของ Test Plan · NFR ด้านคุณภาพโมเดล (บน validation) และ Serving **ผ่านตามข้อมูลจริงบน GPU** (หัวข้อ 4) · ค่าบนชุดวัดผลลับรอ `hw_checker` · ส่งมอบทั้งระบบได้เมื่อปิดงานหัวข้อ 5 ครบ
 
 ## 2. ตาราง User Story → Requirement → Test Case → ผล
 
@@ -34,12 +34,12 @@
 | US-17 CSV | Must | FR-10 · BR-G11 · NFR-09 | TC-G11-1 | ผ่าน 1/1 |
 | US-18 `/telemetry` สำหรับไอทีเท่านั้น | Must | FR-11 · FR-12 · BR-G12 · NFR-05 | TC-AUTH-1 · TC-G12-2 · TC-G12-3 · TC-TEL-1 | ผ่าน 4/4 |
 | US-19 API key และ GPU 2 ใบแทนกันได้ | Must | FR-05 · FR-11 · FR-14 · FR-17 · BR-G5 · NFR-03 · NFR-05 | TC-TEL-1 · TC-FO-1 | ผ่าน 2/2 |
-| US-20 ถูก ≥ 80.0 และดีกว่า Baseline ≥ 5.0 | Must | FR-06 · FR-16 · FR-18 · BR-R1 · BR-R2 · BR-R3 · BR-R4 · BR-G7 · NFR-02 · NFR-08 | TC-AI-1 (ซ้อมสูตร `status_agreement` แบบออฟไลน์) · ผลจริงระยะ C | ผ่าน 1/1 · ผลจริงรอระยะ M/C |
-| US-21 เห็นผลแทบทันที | Should | FR-04 · FR-17 · FR-18 · BR-G5 · NFR-01 · NFR-04 | TC-G1-1 (30 ภาพ ≤ 60 วินาที) · TC-AI-1 (loadgen ออฟไลน์) | ผ่าน 2/2 · ผลจริงรอระยะ M/C |
+| US-20 ถูก ≥ 80.0 และดีกว่า Baseline ≥ 5.0 | Must | FR-06 · FR-16 · FR-18 · BR-R1 · BR-R2 · BR-R3 · BR-R4 · BR-G7 · NFR-02 · NFR-08 | TC-AI-1 (ซ้อมสูตร `status_agreement` แบบออฟไลน์) · ผลจริงระยะ M/C | ผ่าน 1/1 · GPU จริง: validation 97.3 (+5.1 จาก Baseline) · ชุดลับรอ `hw_checker` |
+| US-21 เห็นผลแทบทันที | Should | FR-04 · FR-17 · FR-18 · BR-G5 · NFR-01 · NFR-04 | TC-G1-1 (30 ภาพ ≤ 60 วินาที) · TC-AI-1 (loadgen ออฟไลน์) | ผ่าน 2/2 · GPU จริง: `c3` p95 ≤ 1,000 ms ถึง N 192 · 10 ภาพผ่านเว็บเสร็จใน ~3.4 วินาที |
 | US-22 ประวัติการแก้ผล | Should | FR-08 · FR-09 · BR-G8 · NFR-07 | TC-G8-2 (ประวัติการแก้ผลบนหน้ารายละเอียด) | ผ่าน 1/1 |
 | US-23 กรอบขวดบนภาพ | Could | FR-08 · BR-G12 · NFR-09 | TC-ITEM-1 (กรอบขวดบนภาพ) | ผ่าน 1/1 |
 
-เรื่องที่ระบุ "ผลจริงรอระยะ M/C": Test Case ที่ผ่านตอนนี้คือการซ้อมสูตรและสคริปต์แบบออฟไลน์ (`TC-AI-1`) ตัวเลขจริงต้องมาจากการเช่า GPU
+US-20 และ US-21 มีทั้งผลของ Test Case ในโหมดจำลองและผลจริงจาก GPU · ตัวเลขจริงอยู่ใน [COMPARE.md](results/train/COMPARE.md) · [SERVING.md](results/serving/SERVING.md) · [E2E.md](results/deploy/E2E.md)
 
 ## 3. ผลทดสอบ
 
@@ -52,21 +52,51 @@
 | รีวิว Test Plan ไขว้ค่าย (D3 · Codex `cyolo1`) | High 5 · Medium 15 · Low 5 · **High แก้ครบ 5/5** · Test Plan รุ่น 1.2 | [PLAN-REVIEW](test/PLAN-REVIEW.md) |
 | unit test ของเว็บ | 72/72 ผ่าน (รวม G5 13 ข้อด้วยนาฬิกาปลอม) | `cd hw/app/web && npm run test:unit` |
 
-## 4. ผล Serving
+## 4. ผลบน GPU จริง
 
-ยังไม่มี · ระยะ C (เปิด 2 GPU หลัง NGINX · วัดความจุ c1/c2/c3 · Failover) ยังไม่ได้รันเพราะยังไม่เช่า GPU · เกณฑ์ที่จะใช้ตัดสินเมื่อมีข้อมูล: p95 ของ `latency_ms` ≤ 1,000 ms และ error rate < 1% ต่อขั้นผู้ใช้พร้อมกัน · Failover ผ่านเมื่อ error ช่วง [40, 90) วินาที = 0 · ไฟล์ที่จะได้: `hw/results/serving/summary.json` · `SERVING.md` · `failover_timeline.json`
+### คุณภาพ (validation 486 ภาพ · `conf_threshold` 0.50 · [COMPARE.md](results/train/COMPARE.md))
 
-สิ่งที่ยืนยันได้แล้วในโหมดจำลอง: NGINX `least_conn` กระจายงาน 2 กลุ่ม GPU เท่ากัน (TC-TEL-1) และหยุด upstream กลุ่ม GPU 1 แล้วรายการยังได้ผลครบไม่มี `ERROR` (TC-FO-1)
+| ตัวชี้วัด | Baseline (จบ epoch 3) | โมเดลที่เทรน | เกณฑ์ (ชุดลับ) |
+|---|---:|---:|---|
+| `status_agreement` | 92.2 | **97.3** | ≥ 80.0 และ +5.0 |
+| `wape_total` | 7.9 | 5.0 | — |
+
+ชุดวัดผลลับ 200 ภาพ: `baseline_predictions.jsonl` และ `predictions.jsonl` ครบ 200 บรรทัด ไม่มี error ตอบจากกลุ่ม GPU 0 / GPU 1 = 100 / 100 · ค่าตัวชี้วัดคำนวณโดย `hw_checker` · พบ Overfitting หลัง epoch 30 ใน `val_loss` และ mAP50 แต่ `status_agreement` ของ epoch 60 ดีกว่า (รายละเอียดใน COMPARE หัวข้อ 3)
+
+### Serving ([SERVING.md](results/serving/SERVING.md) · `summary.json`)
+
+SLO: p95 `latency_ms` ≤ 1,000 ms · error < 1%
+
+| แบบ | ความจุ | ที่ขั้นนั้น: p95 · throughput |
+|---|---:|---|
+| `c1` 1 process · `MAX_BATCH=1` | 64 | 825 ms · 79.1 ภาพ/วินาที |
+| `c2` 1 process · Micro-batching 32 | 96 | 786 ms · 137.6 ภาพ/วินาที |
+| `c3` 8 process บน 2 GPU หลัง NGINX `least_conn` | **192** | 799 ms · 276.5 ภาพ/วินาที |
+
+Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วินาที 30.03): error [0, 30) · [30, 40) · [40, 90) = 0 · 0 · **0** → **ผ่าน** · `selfcheck.py` PASS (request_id 377,052 ตัวของ loadgen อยู่ใน `nginx_access.log` 1:1)
+
+### ต่อเว็บ (C1 · [E2E.md](results/deploy/E2E.md))
+
+10 ภาพแรกของ `ORDER` ผ่านเว็บโหมด GPU ได้สถานะครบ (ALERT 5 · WARN 5) · `request_id` ทั้ง 10 ตัวอยู่ใน `nginx_access.log` · ตอบจากทั้ง `81xx` และ `82xx` · GIF [gpu-e2e](evidence/gif/gpu-e2e.gif) · [gpu-load](evidence/gif/gpu-load.gif) · [gpu-failover](evidence/gif/gpu-failover.gif)
+
+### ปัญหาที่พบบนเครื่องจริงและวิธีแก้
+
+| อาการ | สาเหตุ | แก้ |
+|---|---|---|
+| `nginx -t`: `could not build map_hash, you should increase map_hash_bucket_size: 64` | key จาก `secrets.token_urlsafe(32)` ตามที่ runbook แนะนำยาว 43 ตัว ทำให้ `"Bearer <key>"` เกิน bucket 64 ไบต์ | `cluster.sh apikey` เขียน `map_hash_bucket_size 256;` ในไฟล์ key (แก้ในวันเช่า ซ้อมออฟไลน์ผ่าน 25/25 หลังแก้) |
+| ข้อเสนอที่บอก "South Carolina, US" ได้ IP ของ China Mobile | ช่อง `geolocation` ของ Vast.ai มาจากผู้ให้เช่า | ลบเครื่องนั้นทันที (ใช้ไป $0.02) แล้วตรวจตำแหน่งของ IP ก่อนเช่าเครื่องถัดไป |
+| ข้อเสนอแรกใน California เช่าไม่สำเร็จ (ค้างที่ `loading`) | เครื่องถูกคนอื่นเช่าไปก่อน | ลบแล้วเลือกเครื่องใหม่ (ใช้ไป $0.01) |
+| `gpu-failover.gif` เห็นเฉพาะ `8203` เป็น `down` | `failover.py` เริ่มช้ากว่าคำสั่ง 8 วินาที และหน้า `/telemetry` เปลี่ยนเป็น `down` เฉพาะ upstream ที่คำขอของเว็บไปชน · ดู SERVING.md หัวข้อ 5 | บันทึกตามจริง ไม่รัน Failover ซ้ำ |
+| ช่อง 1 ของ timelapse เป็นหน้า Vast.ai ที่ยังไม่ล็อกอิน | storage state ของ Vast.ai พร้อมหลังช่วง `train` และ `eval` จบแล้ว | ภาพช่องอื่นและล็อกครบ · ใช้ storage state กับวิดีโอย้อนตรวจได้ |
 
 ## 5. สิ่งที่ยังไม่ผ่านหรือยังไม่ได้ทำ
 
 | เรื่อง | สถานะ | ผลต่อการส่งมอบ |
 |---|---|---|
-| NFR คุณภาพโมเดล (`status_agreement` ≥ 80.0 และสูงกว่า Baseline (checkpoint จบ epoch 3) ≥ 5.0) | ยังไม่ได้วัด (ต้องเช่า GPU) | ตัดสินไม่ได้ |
-| NFR Serving SLO และ Failover บน GPU | ยังไม่ได้วัด | ตัดสินไม่ได้ |
-| หลักฐานสด branch `evidence-live` (heartbeat · timelapse · วิดีโอย้อนตรวจ · บิล) | มีเฉพาะ `evidence/live/TAG` | ต้องทำในวันเช่า |
-| `hw/results/train/` `quality/*predictions.jsonl` `serving/` `deploy/E2E.md` `cost.md` · GIF ฉาก GPU 3 ไฟล์ | ยังไม่มี | ต้องทำในวันเช่า |
-| tag และ Release `hw-final` | ยังไม่ได้สร้าง (สร้างหลังได้ผล GPU และ weights) | ต้องทำก่อนส่ง |
+| ค่าตัวชี้วัดบนชุดวัดผลลับ | รอ `hw_checker` (เราไม่มีเฉลย) · validation ผ่านเกณฑ์ | ไม่ขวางการส่งมอบ |
+| `vast_billing.csv` · `results/cost.md` | รอบิลของ Vast.ai (1–24 ชั่วโมงหลังลบเครื่อง) | ต้องทำก่อนส่ง |
+| tag และ Release `hw-final` (asset `best.pt` sha256 `feaf8f8b…` · `baseline.pt` sha256 `91ac2828…`) | ยังไม่ได้สร้าง | ต้องทำก่อนส่ง |
+| `gpu-failover.gif` เห็นกลุ่ม GPU 1 เป็น `down` เพียง 1 จาก 4 upstream | บันทึกข้อจำกัดใน SERVING.md | ยอมรับได้ · ผล Failover ตัดสินจาก `failover_timeline.json` และ `loadgen_raw.jsonl` |
 
 ## 6. ข้อสรุปตาม Exit Criteria
 
@@ -79,4 +109,4 @@
 | EC-5 | 30 รายการ ≤ 60 วินาที · health ≤ 600 วินาทีจาก clone ใหม่ | ✅ TC-G1-1 · 91 วินาที |
 | EC-6 | unit test ของเว็บผ่านทั้งหมด | ✅ 72/72 |
 
-**ส่งมอบเว็บโหมดจำลองได้** (ผ่าน Exit Criteria ครบ ไม่ขัดกับผลใน TEST-REPORT) · **ยังไม่ส่งมอบทั้งระบบ** เพราะ NFR ด้านคุณภาพโมเดลและ Serving ยังไม่มีข้อมูลจาก GPU (หัวข้อ 4–5) · ขั้นต่อไปตาม runbook [`hw/app/ai/README.md`](app/ai/README.md)
+**ส่งมอบเว็บโหมดจำลองได้** (ผ่าน Exit Criteria ครบ ไม่ขัดกับผลใน TEST-REPORT) · ระยะ M และ C ทำบน GPU จริงครบและผ่านเกณฑ์ที่ตรวจเองได้ (หัวข้อ 4) · **ส่งมอบทั้งระบบเมื่อปิดงานในหัวข้อ 5 ครบ**

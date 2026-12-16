@@ -1,0 +1,692 @@
+{
+  "tag": "hw-7a-u59f6q",
+  "slo": {
+    "p95_ms": 1000,
+    "error_rate_pct_lt": 1.0,
+    "percentile": "nearest-rank xs[ceil(q*len)-1]",
+    "warmup_s": 10.0,
+    "measure_s": 60.0,
+    "timeout_s": 60.0,
+    "window": "t_start in [level_start+warmup, level_start+warmup+measure)",
+    "run_used": "first"
+  },
+  "c1": {
+    "capacity": 64,
+    "levels": [
+      {
+        "n": 1,
+        "run": 1,
+        "level_start": "2026-12-16T19:22:33.082Z",
+        "requests": 2961,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 49.35,
+        "p95_ms": 21,
+        "p50_ms": 20,
+        "p5_ms": 19,
+        "pass": true,
+        "sent_total": 3448,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2961
+        }
+      },
+      {
+        "n": 2,
+        "run": 1,
+        "level_start": "2026-12-16T19:23:45.360Z",
+        "requests": 4806,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 80.1,
+        "p95_ms": 26,
+        "p50_ms": 25,
+        "p5_ms": 23,
+        "pass": true,
+        "sent_total": 5586,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4806
+        }
+      },
+      {
+        "n": 4,
+        "run": 1,
+        "level_start": "2026-12-16T19:24:57.883Z",
+        "requests": 4919,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 81.9833,
+        "p95_ms": 51,
+        "p50_ms": 49,
+        "p5_ms": 46,
+        "pass": true,
+        "sent_total": 5709,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4919
+        }
+      },
+      {
+        "n": 8,
+        "run": 1,
+        "level_start": "2026-12-16T19:26:10.657Z",
+        "requests": 4812,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 80.2,
+        "p95_ms": 102,
+        "p50_ms": 100,
+        "p5_ms": 93,
+        "pass": true,
+        "sent_total": 5614,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4812
+        }
+      },
+      {
+        "n": 16,
+        "run": 1,
+        "level_start": "2026-12-16T19:27:23.662Z",
+        "requests": 4829,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 80.4833,
+        "p95_ms": 203,
+        "p50_ms": 199,
+        "p5_ms": 192,
+        "pass": true,
+        "sent_total": 5641,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4829
+        }
+      },
+      {
+        "n": 32,
+        "run": 1,
+        "level_start": "2026-12-16T19:28:37.009Z",
+        "requests": 4788,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 79.8,
+        "p95_ms": 413,
+        "p50_ms": 402,
+        "p5_ms": 387,
+        "pass": true,
+        "sent_total": 5595,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4788
+        }
+      },
+      {
+        "n": 48,
+        "run": 1,
+        "level_start": "2026-12-16T19:29:50.722Z",
+        "requests": 4750,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 79.1667,
+        "p95_ms": 615,
+        "p50_ms": 606,
+        "p5_ms": 595,
+        "pass": true,
+        "sent_total": 5586,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4750
+        }
+      },
+      {
+        "n": 64,
+        "run": 1,
+        "level_start": "2026-12-16T19:31:04.789Z",
+        "requests": 4744,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 79.0667,
+        "p95_ms": 825,
+        "p50_ms": 810,
+        "p5_ms": 783,
+        "pass": true,
+        "sent_total": 5587,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4744
+        }
+      },
+      {
+        "n": 96,
+        "run": 1,
+        "level_start": "2026-12-16T19:32:19.273Z",
+        "requests": 4841,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 80.6833,
+        "p95_ms": 1218,
+        "p50_ms": 1204,
+        "p5_ms": 1135,
+        "pass": false,
+        "sent_total": 5713,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4841
+        }
+      },
+      {
+        "n": 128,
+        "run": 1,
+        "level_start": "2026-12-16T19:33:34.353Z",
+        "requests": 4763,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 79.3833,
+        "p95_ms": 1633,
+        "p50_ms": 1618,
+        "p5_ms": 1539,
+        "pass": false,
+        "sent_total": 5658,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 4763
+        }
+      }
+    ]
+  },
+  "c2": {
+    "capacity": 96,
+    "levels": [
+      {
+        "n": 1,
+        "run": 1,
+        "level_start": "2026-12-16T19:34:57.268Z",
+        "requests": 2357,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 39.2833,
+        "p95_ms": 26,
+        "p50_ms": 25,
+        "p5_ms": 24,
+        "pass": true,
+        "sent_total": 2744,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2357
+        }
+      },
+      {
+        "n": 2,
+        "run": 1,
+        "level_start": "2026-12-16T19:36:11.544Z",
+        "requests": 3782,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 63.0333,
+        "p95_ms": 32,
+        "p50_ms": 32,
+        "p5_ms": 30,
+        "pass": true,
+        "sent_total": 4403,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 3782
+        }
+      },
+      {
+        "n": 4,
+        "run": 1,
+        "level_start": "2026-12-16T19:37:26.002Z",
+        "requests": 6374,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 106.2333,
+        "p95_ms": 39,
+        "p50_ms": 38,
+        "p5_ms": 36,
+        "pass": true,
+        "sent_total": 7398,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 6374
+        }
+      },
+      {
+        "n": 8,
+        "run": 1,
+        "level_start": "2026-12-16T19:38:40.798Z",
+        "requests": 8512,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 141.8667,
+        "p95_ms": 58,
+        "p50_ms": 56,
+        "p5_ms": 54,
+        "pass": true,
+        "sent_total": 9905,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8512
+        }
+      },
+      {
+        "n": 16,
+        "run": 1,
+        "level_start": "2026-12-16T19:39:56.091Z",
+        "requests": 8390,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 139.8333,
+        "p95_ms": 117,
+        "p50_ms": 114,
+        "p5_ms": 110,
+        "pass": true,
+        "sent_total": 9756,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8390
+        }
+      },
+      {
+        "n": 32,
+        "run": 1,
+        "level_start": "2026-12-16T19:41:11.762Z",
+        "requests": 8704,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 145.0667,
+        "p95_ms": 224,
+        "p50_ms": 219,
+        "p5_ms": 213,
+        "pass": true,
+        "sent_total": 10151,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8704
+        }
+      },
+      {
+        "n": 48,
+        "run": 1,
+        "level_start": "2026-12-16T19:42:27.893Z",
+        "requests": 8415,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 140.25,
+        "p95_ms": 422,
+        "p50_ms": 337,
+        "p5_ms": 329,
+        "pass": true,
+        "sent_total": 9829,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8415
+        }
+      },
+      {
+        "n": 64,
+        "run": 1,
+        "level_start": "2026-12-16T19:43:44.506Z",
+        "requests": 8288,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 138.1333,
+        "p95_ms": 547,
+        "p50_ms": 455,
+        "p5_ms": 441,
+        "pass": true,
+        "sent_total": 9717,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8288
+        }
+      },
+      {
+        "n": 96,
+        "run": 1,
+        "level_start": "2026-12-16T19:45:01.474Z",
+        "requests": 8256,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 137.6,
+        "p95_ms": 786,
+        "p50_ms": 687,
+        "p5_ms": 670,
+        "pass": true,
+        "sent_total": 9686,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8256
+        }
+      },
+      {
+        "n": 128,
+        "run": 1,
+        "level_start": "2026-12-16T19:46:19.065Z",
+        "requests": 8224,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 137.0667,
+        "p95_ms": 1022,
+        "p50_ms": 917,
+        "p5_ms": 898,
+        "pass": false,
+        "sent_total": 9693,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8224
+        }
+      },
+      {
+        "n": 192,
+        "run": 1,
+        "level_start": "2026-12-16T19:47:37.046Z",
+        "requests": 8128,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 135.4667,
+        "p95_ms": 1509,
+        "p50_ms": 1395,
+        "p5_ms": 1370,
+        "pass": false,
+        "sent_total": 9610,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 8128
+        }
+      }
+    ]
+  },
+  "c3": {
+    "capacity": 192,
+    "levels": [
+      {
+        "n": 1,
+        "run": 1,
+        "level_start": "2026-12-16T19:49:08.596Z",
+        "requests": 2286,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 38.1,
+        "p95_ms": 27,
+        "p50_ms": 26,
+        "p5_ms": 25,
+        "pass": true,
+        "sent_total": 2654,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 286,
+          "127.0.0.1:8102": 286,
+          "127.0.0.1:8103": 286,
+          "127.0.0.1:8104": 285,
+          "127.0.0.1:8201": 286,
+          "127.0.0.1:8202": 286,
+          "127.0.0.1:8203": 286,
+          "127.0.0.1:8204": 285
+        }
+      },
+      {
+        "n": 2,
+        "run": 1,
+        "level_start": "2026-12-16T19:50:26.280Z",
+        "requests": 4459,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 74.3167,
+        "p95_ms": 28,
+        "p50_ms": 27,
+        "p5_ms": 25,
+        "pass": true,
+        "sent_total": 5182,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 557,
+          "127.0.0.1:8102": 559,
+          "127.0.0.1:8103": 557,
+          "127.0.0.1:8104": 556,
+          "127.0.0.1:8201": 558,
+          "127.0.0.1:8202": 557,
+          "127.0.0.1:8203": 557,
+          "127.0.0.1:8204": 558
+        }
+      },
+      {
+        "n": 4,
+        "run": 1,
+        "level_start": "2026-12-16T19:51:44.146Z",
+        "requests": 7993,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 133.2167,
+        "p95_ms": 36,
+        "p50_ms": 29,
+        "p5_ms": 27,
+        "pass": true,
+        "sent_total": 9284,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 1008,
+          "127.0.0.1:8102": 1007,
+          "127.0.0.1:8103": 1001,
+          "127.0.0.1:8104": 1000,
+          "127.0.0.1:8201": 999,
+          "127.0.0.1:8202": 988,
+          "127.0.0.1:8203": 994,
+          "127.0.0.1:8204": 996
+        }
+      },
+      {
+        "n": 8,
+        "run": 1,
+        "level_start": "2026-12-16T19:53:02.544Z",
+        "requests": 13287,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 221.45,
+        "p95_ms": 38,
+        "p50_ms": 36,
+        "p5_ms": 34,
+        "pass": true,
+        "sent_total": 15423,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 1662,
+          "127.0.0.1:8102": 1662,
+          "127.0.0.1:8103": 1662,
+          "127.0.0.1:8104": 1662,
+          "127.0.0.1:8201": 1660,
+          "127.0.0.1:8202": 1660,
+          "127.0.0.1:8203": 1659,
+          "127.0.0.1:8204": 1660
+        }
+      },
+      {
+        "n": 16,
+        "run": 1,
+        "level_start": "2026-12-16T19:54:21.665Z",
+        "requests": 18670,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 311.1667,
+        "p95_ms": 54,
+        "p50_ms": 51,
+        "p5_ms": 49,
+        "pass": true,
+        "sent_total": 21720,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2336,
+          "127.0.0.1:8102": 2335,
+          "127.0.0.1:8103": 2336,
+          "127.0.0.1:8104": 2336,
+          "127.0.0.1:8201": 2332,
+          "127.0.0.1:8202": 2331,
+          "127.0.0.1:8203": 2333,
+          "127.0.0.1:8204": 2331
+        }
+      },
+      {
+        "n": 32,
+        "run": 1,
+        "level_start": "2026-12-16T19:55:41.713Z",
+        "requests": 21300,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 355.0,
+        "p95_ms": 107,
+        "p50_ms": 88,
+        "p5_ms": 83,
+        "pass": true,
+        "sent_total": 24747,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2661,
+          "127.0.0.1:8102": 2654,
+          "127.0.0.1:8103": 2672,
+          "127.0.0.1:8104": 2665,
+          "127.0.0.1:8201": 2656,
+          "127.0.0.1:8202": 2672,
+          "127.0.0.1:8203": 2666,
+          "127.0.0.1:8204": 2654
+        }
+      },
+      {
+        "n": 48,
+        "run": 1,
+        "level_start": "2026-12-16T19:57:02.894Z",
+        "requests": 20373,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 339.55,
+        "p95_ms": 177,
+        "p50_ms": 138,
+        "p5_ms": 115,
+        "pass": true,
+        "sent_total": 23651,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2559,
+          "127.0.0.1:8102": 2551,
+          "127.0.0.1:8103": 2559,
+          "127.0.0.1:8104": 2566,
+          "127.0.0.1:8201": 2475,
+          "127.0.0.1:8202": 2529,
+          "127.0.0.1:8203": 2564,
+          "127.0.0.1:8204": 2570
+        }
+      },
+      {
+        "n": 64,
+        "run": 1,
+        "level_start": "2026-12-16T19:58:25.056Z",
+        "requests": 20244,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 337.4,
+        "p95_ms": 240,
+        "p50_ms": 183,
+        "p5_ms": 145,
+        "pass": true,
+        "sent_total": 23796,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2535,
+          "127.0.0.1:8102": 2560,
+          "127.0.0.1:8103": 2503,
+          "127.0.0.1:8104": 2528,
+          "127.0.0.1:8201": 2508,
+          "127.0.0.1:8202": 2570,
+          "127.0.0.1:8203": 2508,
+          "127.0.0.1:8204": 2532
+        }
+      },
+      {
+        "n": 96,
+        "run": 1,
+        "level_start": "2026-12-16T19:59:48.234Z",
+        "requests": 19175,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 319.5833,
+        "p95_ms": 379,
+        "p50_ms": 282,
+        "p5_ms": 235,
+        "pass": true,
+        "sent_total": 22446,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2352,
+          "127.0.0.1:8102": 2358,
+          "127.0.0.1:8103": 2424,
+          "127.0.0.1:8104": 2423,
+          "127.0.0.1:8201": 2412,
+          "127.0.0.1:8202": 2370,
+          "127.0.0.1:8203": 2454,
+          "127.0.0.1:8204": 2382
+        }
+      },
+      {
+        "n": 128,
+        "run": 1,
+        "level_start": "2026-12-16T20:01:12.121Z",
+        "requests": 17598,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 293.3,
+        "p95_ms": 525,
+        "p50_ms": 452,
+        "p5_ms": 327,
+        "pass": true,
+        "sent_total": 20647,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2239,
+          "127.0.0.1:8102": 2184,
+          "127.0.0.1:8103": 2200,
+          "127.0.0.1:8104": 2264,
+          "127.0.0.1:8201": 2215,
+          "127.0.0.1:8202": 2176,
+          "127.0.0.1:8203": 2192,
+          "127.0.0.1:8204": 2128
+        }
+      },
+      {
+        "n": 192,
+        "run": 1,
+        "level_start": "2026-12-16T20:02:36.781Z",
+        "requests": 16588,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 276.4667,
+        "p95_ms": 799,
+        "p50_ms": 714,
+        "p5_ms": 474,
+        "pass": true,
+        "sent_total": 19798,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2079,
+          "127.0.0.1:8102": 2114,
+          "127.0.0.1:8103": 2155,
+          "127.0.0.1:8104": 2091,
+          "127.0.0.1:8201": 2051,
+          "127.0.0.1:8202": 2016,
+          "127.0.0.1:8203": 2043,
+          "127.0.0.1:8204": 2039
+        }
+      },
+      {
+        "n": 256,
+        "run": 1,
+        "level_start": "2026-12-16T20:04:02.301Z",
+        "requests": 17343,
+        "errors": 0,
+        "error_rate_pct": 0.0,
+        "throughput_rps": 289.05,
+        "p95_ms": 1041,
+        "p50_ms": 931,
+        "p5_ms": 600,
+        "pass": false,
+        "sent_total": 20131,
+        "per_upstream_ok": {
+          "127.0.0.1:8101": 2095,
+          "127.0.0.1:8102": 2190,
+          "127.0.0.1:8103": 2225,
+          "127.0.0.1:8104": 2260,
+          "127.0.0.1:8201": 2112,
+          "127.0.0.1:8202": 2127,
+          "127.0.0.1:8203": 2176,
+          "127.0.0.1:8204": 2158
+        }
+      }
+    ]
+  },
+  "failover": {
+    "n_users": 96,
+    "run": 1,
+    "t0_utc": "2026-12-16T20:06:09.163Z",
+    "stop_utc": "2026-12-16T20:06:39.194Z",
+    "stop_offset_s": 30.031,
+    "errors_0_30": 0,
+    "requests_0_30": 9373,
+    "errors_30_40": 0,
+    "requests_30_40": 1927,
+    "errors_40_90": 0,
+    "requests_40_90": 9244,
+    "pass": true
+  },
+  "generated_utc": "2026-12-16T20:09:12.244Z",
+  "source": {
+    "file": "loadgen_raw.jsonl",
+    "rows": 377052
+  }
+}

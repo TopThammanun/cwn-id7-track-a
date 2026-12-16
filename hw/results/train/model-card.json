@@ -1,0 +1,52 @@
+{
+  "tag": "hw-7a-u59f6q",
+  "base_model": "yolo11s.pt",
+  "train_seconds": 953.0,
+  "best_epoch": 61,
+  "files": [
+    {
+      "name": "best.pt",
+      "sha256": "feaf8f8bc886c1e560376f24f497f8b48f3e16f98779db54e0294f0da5892616",
+      "bytes": 19194906
+    },
+    {
+      "name": "baseline.pt",
+      "sha256": "91ac28285cd121cc6dd06f27b31e2ebe9520fbf274eda1b2298b0e01cc3dcfa6",
+      "bytes": 19217413
+    }
+  ],
+  "epochs": 61,
+  "seed": 1561149612,
+  "image_size": 960,
+  "classes": [
+    "coca-cola",
+    "fanta",
+    "sprite"
+  ],
+  "conf_threshold": 0.5,
+  "selected_from": "last.pt",
+  "val_direct": {
+    "trained": {
+      "conf_threshold": 0.5,
+      "n": 486,
+      "status_matches": 473,
+      "status_agreement": 97.3,
+      "wape_cola": 6.3,
+      "wape_fanta": 4.5,
+      "wape_sprite": 6.3,
+      "wape_total": 5.0,
+      "null_answers": 0
+    },
+    "baseline": {
+      "conf_threshold": 0.5,
+      "n": 486,
+      "status_matches": 448,
+      "status_agreement": 92.2,
+      "wape_cola": 11.7,
+      "wape_fanta": 8.1,
+      "wape_sprite": 13.0,
+      "wape_total": 7.9,
+      "null_answers": 0
+    }
+  }
+}

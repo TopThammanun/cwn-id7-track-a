@@ -222,6 +222,7 @@ scp -P <SSH_PORT> -r root@<IP>:~/hw/results ./gpu_results     # รวม weight
 | `import cv2` ล้ม | `apt-get install -y libgl1 libglib2.0-0` |
 | `cluster.sh` ขึ้น `server ... died while starting` | `tail -30 ~/hw/run/logs/server_<port>.log` |
 | `nginx -t failed` | ยังไม่ได้ `cluster.sh apikey` หรือพอร์ต 8080 ถูก nginx ตัวอื่นใช้ (`service nginx stop`) |
+| `could not build map_hash, you should increase map_hash_bucket_size` | key ยาวกว่า ~40 ตัว (`token_urlsafe(32)` ได้ 43 ตัว) ไม่พอดีกับ bucket 64 ไบต์ · `cluster.sh apikey` รุ่นปัจจุบันเขียน `map_hash_bucket_size 256;` ในไฟล์ key ให้แล้ว (พบในวันเช่าจริง) |
 | `preflight: upstreams do not match` | ลืม `cluster.sh model <baseline\|trained>` หรือ `train-config.json` ไม่มี `conf_threshold` |
 | `train.py` ตายกลางทาง | รัน `python3 train/train.py ... && echo eval > ~/hw/PHASE` ใหม่ (เริ่มรันใหม่ทั้งหมด ล้าง log เดิม) · ดูเวลาที่เหลือของช่วง `train` |
 

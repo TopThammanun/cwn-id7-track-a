@@ -5,3 +5,7 @@
 *.mp4 binary
 *.gz binary
 *.pt binary
+# result files must stay byte-identical to the sha256 in heartbeat.jsonl (no line-ending conversion)
+hw/results/train/** -text
+hw/results/quality/** -text
+hw/results/serving/** -text
