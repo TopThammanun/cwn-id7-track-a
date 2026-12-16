@@ -41,6 +41,8 @@ RULES = [
     (r"/hw/app/web/", "B06"),
     (r"/hw/test/e2e/|/hw/app/smoke\.md", "B13"),
 ]
+# test-phase steps that are not DAG blocks but belong in the ledger (D3 = cross-vendor review of the Test Plan)
+EXTRA_NODES = {"D3"}
 PATH_RE = re.compile(r"cwn-id7-track-([ab])[/\\]+((?:[^\s'\"<>|;&)]+))", re.I)
 
 
@@ -158,6 +160,8 @@ def main() -> None:
     ap.add_argument("--codex", required=True, help="JSON list of codex runs {node, ts_start, ts_end, jsonl, model, effort, repos}")
     ap.add_argument("--extra", help="JSON list of extra Claude sub-agent runs {node, agent_id} with an explicit role")
     ap.add_argument("--main-since", help="ignore main-session messages before this UTC time (reading the brief)")
+    ap.add_argument("--main-until", help="attribute main-session messages to blocks only before this UTC time")
+    ap.add_argument("--rework-since", help="main-session messages from this UTC time on = fixes after D3 (node D3#fix)")
     ap.add_argument("--blocks", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -173,7 +177,12 @@ def main() -> None:
     main_msgs = messages(root / f"{a.session}.jsonl")
     if a.main_since:
         main_msgs = [m for m in main_msgs if m["ts"] >= parse_ts(a.main_since)]
+    rework = [m for m in main_msgs if a.rework_since and m["ts"] >= parse_ts(a.rework_since)]
+    if a.main_until:
+        main_msgs = [m for m in main_msgs if m["ts"] < parse_ts(a.main_until)]
     rows += segments(attribute(main_msgs, a.repo), "yolo1", None, run_id)
+    # fixes after the D3 review touch many blocks hours after they ended: one separate node, not the blocks
+    rows += segments([("D3", m) for m in rework], "yolo1", "#fix", run_id)
     # yolo2 = Claude sub-agents launched by the main session (same Claude login)
     for t in sorted((root / a.session / "subagents").glob("agent-*.jsonl")):
         aid = t.stem.replace("agent-", "")
@@ -203,7 +212,7 @@ def main() -> None:
                      "output_tokens": usage.get("output_tokens", 0), "reasoning_tokens": usage.get("reasoning_output_tokens"),
                      "cost_usd": None, "status": c.get("status", "ok"), "error": c.get("error"), "prompt_chars": None,
                      "result_chars": None, "note": c.get("note")})
-    rows = [r for r in rows if r["node"].split("#")[0] in ids]
+    rows = [r for r in rows if r["node"].split("#")[0] in ids or r["node"].split("#")[0] in EXTRA_NODES]
     rows.sort(key=lambda r: r["ts_start"])
 
     out = Path(a.out)

@@ -31,13 +31,15 @@ function toGif(src, dst, colors) {
 const report = JSON.parse(readFileSync(results, "utf8"));
 mkdirSync(outDir, { recursive: true });
 let n = 0;
+let totalBytes = 0;
+const problems = [];
 for (const suite of report.suites) {
   for (const t of walk(suite)) {
     const id = t.title.match(/^(TC-[A-Z0-9]+-\d+)/)?.[1];
     const last = t.results.at(-1);
     const video = last?.attachments?.find((a) => a.name === "video")?.path;
     if (!id || !video || !existsSync(video)) {
-      console.log(`skip ${t.title}: no video`);
+      problems.push(`${t.title}: no TC id or no video`);
       continue;
     }
     const dst = path.join(outDir, `${id}.gif`);
@@ -46,9 +48,16 @@ for (const suite of report.suites) {
       info = toGif(video, dst, colors);
       if (statSync(dst).size <= MAX_BYTES) break;
     }
-    const kb = Math.round(statSync(dst).size / 1024);
-    console.log(`${id}.gif ${kb} KB ${info.sped ? "(sped up to 20 s)" : ""}`);
+    const bytes = statSync(dst).size;
+    if (bytes > MAX_BYTES) problems.push(`${id}.gif is ${bytes} bytes (> 3 MB even with 16 colours)`);
+    totalBytes += bytes;
+    console.log(`${id}.gif ${Math.round(bytes / 1024)} KB ${info.sped ? "(sped up to 20 s)" : ""}`);
     n += 1;
   }
 }
-console.log(`${n} GIFs -> ${outDir}`);
+console.log(`${n} GIFs · ${(totalBytes / 1024 / 1024).toFixed(1)} MB -> ${outDir}`);
+// every test must end with one GIF within the caps (README D4a); the GPU-scene GIFs share the 90 MB total
+if (problems.length) {
+  for (const p of problems) console.error(p);
+  process.exit(1);
+}

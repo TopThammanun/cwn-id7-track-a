@@ -1,8 +1,8 @@
 # BUG-HUNT · CoolerCheck (แทร็ก A ข้อ 10)
 
-รันชุดทดสอบ Playwright ชุดเดียวกับ [TEST-REPORT.md](TEST-REPORT.md) (49 Test Case ไม่แก้สักบรรทัด) กับเว็บที่เปิด `BUG_MODE=1` แล้วสรุปว่าจับบั๊กที่ฝังไว้ได้กี่ข้อจาก 3
+รันชุดทดสอบ Playwright ชุดเดียวกับ [TEST-REPORT.md](TEST-REPORT.md) (50 Test Case รุ่นหลังแก้ตามรีวิว D3 · ไม่แก้สักบรรทัดสำหรับรอบนี้) กับเว็บที่เปิด `BUG_MODE=1` แล้วสรุปว่าจับบั๊กที่ฝังไว้ได้กี่ข้อจาก 3
 
-**ผล: จับได้ 3 จาก 3** · Test Case ไม่ผ่าน 8 ข้อ จาก 49
+**ผล: จับได้ 3 จาก 3** · Test Case ไม่ผ่าน 8 ข้อ จาก 50 · นับเป็น **3 กติกาที่ต่างกัน** (R1 · R4 · G3) ตามเกณฑ์ใน TEST-PLAN หัวข้อ 6.6
 
 ## วิธีรัน
 
@@ -12,7 +12,7 @@ cd ../test/e2e && OUTPUT_DIR=test-results-bug RESULTS_FILE=results/bughunt.json 
 cd ../../app && sed -i 's/^BUG_MODE=1/BUG_MODE=0/' .env && docker compose up -d web      # คืนค่า
 ```
 
-- วันเวลา: 16 ธันวาคม 2569 ราว 11:28–11:32 UTC · commit `a7c6be7` (โค้ดเดียวกับรอบ TEST-REPORT)
+- วันเวลา: 16 ธันวาคม 2569 ราว 15:14–15:20 UTC · commit `c1c8fca` (โค้ดเดียวกับรอบ TEST-REPORT) · รอบก่อนรีวิว D3 (11:28–11:32 UTC · commit `a7c6be7` · 49 ข้อ) ได้ผลเดียวกัน: 8 ข้อไม่ผ่าน · 3 กติกา
 - ผลดิบ: [evidence/bughunt/results.json](evidence/bughunt/results.json) · ตาราง: [evidence/bughunt/summary.md](evidence/bughunt/summary.md) · GIF ของทุกข้อที่ไม่ผ่าน: [evidence/bughunt/gif/](evidence/bughunt/gif/)
 
 ## ความโปร่งใสเรื่อง "ยังไม่เปิดดู BUGS-SECRET.md"
@@ -37,6 +37,23 @@ cd ../../app && sed -i 's/^BUG_MODE=1/BUG_MODE=0/' .env && docker compose up -d 
 เทียบกับ [BUGS-SECRET.md](../docs/BUGS-SECRET.md): บั๊กที่ฝังคือ R1 (T = 20 → `WARN`) · R4 (T = 45 → `INVALID`) · G3 (รับชุดด่วน 6 รายการ) **ตรงทั้ง 3 ข้อ**
 
 Test Case ที่จับบั๊กได้โดยตรง: **TC-R1-5 · TC-R4-5 · TC-G3-2** · อีก 5 ข้อไม่ผ่านเพราะบั๊ก R1 ข้อเดียวกัน (ใช้ภาพ T = 20 เป็นภาพ "ปกติ")
+
+## ตัดสินต่อกติกา (EC-4 · TEST-PLAN หัวข้อ 6.6)
+
+กติกาหนึ่งข้อ "ถูกจับได้" เมื่อ Test Case ในแถวของกติกานั้นผ่านในรอบ `BUG_MODE=0` ([evidence/run-mock/](evidence/run-mock/)) และไม่ผ่านในรอบ `BUG_MODE=1` โดยข้อความ Expected/Received ชี้ไปที่กติกานั้น · Test Case ที่ล้มเพราะข้อมูลบนเส้นของกติกาอื่นไม่นับเป็นกติกาเพิ่ม · ผลนี้เป็นการรันของทีมเอง ไม่ใช่ผลของชุดทดสอบผู้สอน (V17)
+
+| กติกา | Test Case ที่ตัดสิน | ผ่านใน `BUG_MODE=0` | ไม่ผ่านใน `BUG_MODE=1` | ผล |
+|---|---|---|---|---|
+| R1 | TC-R1-1 · TC-R1-2 · TC-R1-3 · TC-R1-4 · TC-R1-5 · TC-R1-6 | 6/6 | TC-R1-5 | **จับได้** |
+| R2 | TC-R2-1 · TC-R3-1 · TC-R3-2 | 3/3 | — | ไม่พบบั๊ก (ผ่านทั้ง 2 รอบ) |
+| R3 | TC-R3-2 · TC-R3-3 · TC-R3-4 | 3/3 | — | ไม่พบบั๊ก (ผ่านทั้ง 2 รอบ) |
+| R4 | TC-R4-1 · TC-R4-2 · TC-R4-3 · TC-R4-4 · TC-R4-5 · TC-R4-6 · TC-PRI-1 · TC-PRI-2 | 8/8 | TC-R4-5 | **จับได้** |
+| G3 | TC-G3-1 · TC-G3-2 | 2/2 | TC-G3-2 | **จับได้** |
+| G4 | TC-G4-1 | 1/1 | — | ไม่พบบั๊ก (ผ่านทั้ง 2 รอบ) |
+| G5 | TC-G5-1 · TC-G5-2 | 2/2 | TC-G5-2 | TC-G5-2 ล้มเพราะภาพปกติ `a8_f6_s6_2.jpg` (T = 20) ตกบั๊ก R1 · แถว `poison_a.jpg` ยังได้ `ERROR` 3 ครั้ง → ไม่นับเป็นบั๊กของ G5 |
+| G6 | TC-G6-1 · TC-G6-2 | 2/2 | — | ไม่พบบั๊ก (ผ่านทั้ง 2 รอบ) |
+
+**รวม 3 กติกาที่ต่างกัน: R1 · R4 · G3** (EC-4 ต้องการ ≥ 3)
 
 ## ข้อที่จับไม่ได้
 

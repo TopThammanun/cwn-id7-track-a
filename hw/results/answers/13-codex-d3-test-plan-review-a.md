@@ -1,0 +1,55 @@
+# D3 รีวิว Test Plan ไขว้ค่าย แทร็ก A (Codex)
+
+เวลาเริ่ม 2026-12-16T14:47:47Z
+
+1. D3-a-01 · High · §6.1 FR-15 / §6.4 V17 / EC-4 · All 49 TC IDs match the suite, all 20 §9 cases have the correct expected statuses, and all 35 FR/BR rows exist. However, FR-15 references the entire suite without identifying specific detecting TCs. Three failed tests could represent one defective rule. · Map eligible TCs to R1–R4 and G3–G6 explicitly. Require three distinct defective rules confirmed by comparing normal and bug-mode results, with detecting TC IDs recorded separately.
+
+2. D3-a-02 · High · §2.2 / TC-G5-1–2 / BR-G5 · The plan delegates retry-after-one-failure and the 60-second timeout boundary to unit tests, but `web/tests/rules.test.ts` contains neither. Both executable G5 cases finish after three attempts. · Add deterministic dispatcher tests for `500 → 200`, responses at 59 seconds, cancellation at 60 seconds and late responses at 61 seconds. Verify attempts and final status.
+
+3. D3-a-03 · High · TC-G6-1 / §6.2 BR-G6 / P-A6 · The executable test verifies only `Retry-After: 60` at 201. A constant 60-second implementation would pass. It also uses one account and a paused dispatcher, leaving the global, cross-unit and `PROCESSING` counting requirements unverified. · Promote P-A6 into executable coverage. Verify 208/209/216/217 produce 60/120/120/180 seconds, distribute pending work across both units, and test controlled in-flight items.
+
+4. D3-a-04 · High · TC-G8-2 / FR-08 / FR-09 / BR-G8 · Coverage is marked complete although the suite verifies only current and original statuses. A system that discards reviewer identity, reason and modification time would pass. These are explicit G8 requirements. · Implement P-A1 and perform two successive overrides on one item. Assert both history entries, reviewer, reasons, timestamps, transitions and unchanged original status.
+
+5. D3-a-05 · High · §3 / E4 / TC-AI-1 / §7 · The plan claims the offline AI rehearsal needs only Python, pytest and the standard library. The invoked tests import PyYAML, FastAPI and Uvicorn. A clean environment satisfying E4 can still fail. · Document the offline dependencies and supported Python version, provide installation instructions, and verify imports before execution.
+
+6. D3-a-06 · Medium · §6.2 BR-G1–G3 / P-A4 / P-A5 · The executable plan omits 29 normal images, a 5,242,879-byte image and four urgent images. Valid PNG/JPEG-extension cases, zero-byte files and conflicting MIME types are also absent. One- and two-image acceptance already occur elsewhere but are missing from the boundary mapping. · Promote P-A4/P-A5, add valid PNG and `.jpeg` fixtures, and trace existing one- and two-image cases explicitly.
+
+7. D3-a-07 · Medium · TC-G4-1 / FR-03 / FR-04 / BR-G4 · The suite verifies the exact priority pattern and sequence numbers after dispatch. It never checks the claimed paused `QUEUED` state, empty `data-seq`, zero attempts or FIFO ordering within each priority group. The urgent-only exception remains P-A7. · Inspect all 20 rows before resuming, compare ordered filenames after dispatch, and execute the six-urgent-item scenario.
+
+8. D3-a-08 · Medium · TC-G5-2 / FR-05 · `data-attempts="3"` cannot independently establish that a fourth request never occurred. Successful companion items have no attempt-count assertion, and resubmission after `ERROR` is untested. · Count actual calls with an instrumented upstream, assert one attempt for unaffected items, and resubmit the failed image to verify a new ID and independent retry budget.
+
+9. D3-a-09 · Medium · TC-G9-1 / TC-G10-1 / BR-G9 · The G10 expected values are correct, but `82/137 × 100 ≈ 59.8540` is not an exact half-up tie. The Playwright suite cannot distinguish half-up from half-even rounding. It also tests an empty unit instead of a nonempty unit containing only `INVALID` and `ERROR`. · Include the existing web unit tests in the documented execution procedure, covering 59.94/59.95/59.96 and `1/16 → 6.3`. Add report cases for excluded-only records and a single `OK` record.
+
+10. D3-a-10 · Medium · §2.2 / §7 / TC-G9-1–TC-G11-1 / NFR-06 · The report cases depend on the current day. The manual midnight exclusion is unenforced, the default Bangkok date is never independently asserted, and the claimed midnight unit test is absent. · Use controlled submission timestamps around `16:59:59.999Z` and `17:00:00.000Z`, assert the corresponding Bangkok dates, and select the intended report date explicitly.
+
+11. D3-a-11 · Medium · TC-G1-1 / TC-ENV-1 / EC-5 · `common.spec.ts:58–62` starts timing before file selection and asserts `< 60,000 ms`, whereas the plan specifies `≤ 60,000 ms` from submission. TC-ENV-1 checks an already-running service without measuring the 600-second startup limit. · Start timing at submission, use the inclusive limit, account for polling delay, and record startup-to-health elapsed time in a reproducible preflight check.
+
+12. D3-a-12 · Medium · TC-ITEM-1 / FR-08 / TC-MOCK-1 · `extra.spec.ts:18–20` checks only that `.counts` contains `9` and `21`, plus 21 boxes. Incorrect Fanta and Sprite counts could pass. TC-MOCK-1 checks `OK` without verifying the required default counts. · Assert exact labelled counts `(9,7,5)`, total 21, image availability and per-class box counts. Verify `(8,8,8)` for `cooler.jpg`.
+
+13. D3-a-13 · Medium · §6.1 FR-07 / NFR-09 · The plan claims complete results-page coverage, but no executable case verifies 300 visible rows, absence of pagination, newest-first ordering or the complete required attribute set. The largest bulk setup uses API polling. · Submit 300 items in drained batches, then verify 300 distinct visible rows, descending IDs, required attributes and automatic refresh.
+
+14. D3-a-14 · Medium · TC-G8-1–3 / FR-09 · The suite covers reasons of 9, 10 and 11 code points but omits whitespace trimming, non-string payloads and prohibited overrides of `QUEUED`, `PROCESSING` and `ERROR` items. · Add trimmed nine-character rejection, malformed payload `400` and ineligible-state `409` cases. Verify no status or history mutation.
+
+15. D3-a-15 · Medium · TC-AUTH-1–2 / TC-G12-1–3 / FR-01 / FR-12 · The required V14 scenarios are represented, but the broader claim of complete authorization coverage is unsupported. Failed login is checked only through the UI, and unauthenticated APIs, reviewer submission, reverse cross-unit access and protected report APIs remain unchecked. · Add session-cookie assertions and a role-by-endpoint matrix with expected `401`, `403`, redirects and permitted responses.
+
+16. D3-a-16 · Medium · TC-TEL-1 / FR-05 / FR-11 / NFR-07 · `common.spec.ts:404–413` confirms request IDs exist in the log and both upstream addresses occur collectively. It never compares each row’s `data-upstream` with its corresponding log entry. Duplicate request IDs or swapped upstream values could pass. The 30-second telemetry boundary is also untested. · Assert unique IDs, exact per-request upstream equality and controlled telemetry states immediately before, at and after the 30-second boundary.
+
+17. D3-a-17 · Medium · TC-FO-1 / TC-G4-1 / §10 · TC-FO-1 relies on shared infrastructure and starts the stopped container in `finally` without waiting for readiness. TC-G4-1 lacks `finally` around dispatcher pausing. Failures or reordered execution can contaminate subsequent tests. · Restore dispatcher and container state in guaranteed cleanup, then poll both upstreams until healthy before releasing the environment.
+
+18. D3-a-18 · Medium · §8 EC-2 / EC-3 / Suspension · The numeric minimums satisfy D2d, and 47/49 correctly implements 95%. However, EC-2 permits two failures, including P1 cases classified below High, while the plan claims complete normal-mode correctness. EC-3 measures trace links without distinguishing partial verification. The configured runner also continues after suspension-triggering failures. · Separate trace coverage from verified coverage, require all mandatory P1 cases to pass, define severity criteria and enforce the suspension policy through the runner or a documented supervisory procedure.
+
+19. D3-a-19 · Medium · TC-AI-1 / §6.1 FR-18 · The traceability table claims offline load generation for c1, c2 and c3. `ai/tests/test_rehearsal.py:176,194` invokes the load generator only with c3. c1 and c2 appear in synthetic statistics tests. The wrapper also accepts a pytest summary containing skipped tests. · Execute all three configurations or narrow the coverage claim. Verify the expected collected test set and reject unexpected skips.
+
+20. D3-a-20 · Medium · TC-DASH-1 / FR-19 · Four visible containers, a nonempty GPU element and an `HH:MM:SS` string do not establish that two GPUs, training graphs, evaluation progress, commit, phase and UTC time are displayed correctly. A pre-existing service on port 3555 could also satisfy the readiness check. · Assert each panel’s actual content, both GPU identities, commit, phase and UTC clock progression. Verify that the spawned server owns the test endpoint.
+
+21. D3-a-21 · Low · §5 common preconditions / §6.1 FR-14 · The plan states that every test begins with reset. TC-ENV-1, TC-AUTH-1, TC-AUTH-2, TC-G12-2, TC-G12-3, TC-AI-1 and TC-DASH-1 do not call `reset()`. Reset success alone also does not establish its documented effects. · Document legitimate exceptions or centralize setup in a fixture. Add a reset-contract test for cleared records, preserved accounts, resumed dispatch and sequence restart at 1.
+
+22. D3-a-22 · Low · §5.2 / §5.4 / §5.5 · Several written expectations differ from the executable assertions. TC-G2-1 allows any final status while the suite requires `OK`. TC-G8-2 describes first and second rows while the suite selects filenames. TC-G10-1 uses API submissions for both units and the additional image. TC-G9-1 checks U2 `NA` before the override only. · Align each step and expected result with the actual selectors, submission method, HTTP status and assertion point.
+
+23. D3-a-23 · Low · TC-G11-1 / BR-G11 · The CSV test finds the first matching line for each unit. Duplicate or extra rows can pass, and the expected date is taken from the same UI being verified. · Require exactly three lines including the header, exactly one row per unit, an independently determined date and fixture-derived totals.
+
+24. D3-a-24 · Low · §6.2 BR-G7 / V6 · All mandatory precedence cases have correct statuses, but the Playwright suite lacks a direct `ALERT` versus `WARN` conflict. TC-R4-2 and TC-R4-3 exercise two rules that both produce `ALERT`. · Add `a4_f4_s1.jpg` → `ALERT` and trace the existing equivalent web unit test.
+
+25. D3-a-25 · Low · §9–10 / D4a · The plan budgets 90 MB for the 49 TC GIFs alone, while the README applies that combined limit to TC and GPU-scene GIFs. `make-gifs.mjs` can skip missing videos or retain oversized output after exhausting its palette reductions. · Validate the complete expected GIF inventory, final duration, width, frame rate, individual size and combined size including all three GPU scenes. Fail evidence generation when a limit is violated.
+
+High: 5 · Medium: 15 · Low: 5

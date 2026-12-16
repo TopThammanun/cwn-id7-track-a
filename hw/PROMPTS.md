@@ -452,7 +452,21 @@ D. TEST-PLAN.md (both): add the new executable TCs and update counts/traceabilit
 FINAL MESSAGE (≤ 20 lines): files changed, EC-3 coverage per track (FR x/x, BR x/x), anything you could not reconcile.
 ````
 
-## 14. ข้อความเพิ่มเติมระหว่างทำงาน (SendMessage)
+## 14. D3 รีวิว Test Plan ไขว้ค่าย แทร็ก A (Codex)
+
+เริ่ม 2026-12-16T14:47:47Z · คำตอบ: [answers/13-codex-d3-test-plan-review-a.md](results/answers/13-codex-d3-test-plan-review-a.md)
+
+````text
+D3 · cross-vendor review of a Test Plan. The Test Plan of Track A · problem 10 CoolerCheck was written by Claude (Anthropic) agents; you (Codex, OpenAI) review it as the independent reviewer. Do NOT modify any file.
+
+Read: C:\Work\cwn-id7-track-a\hw\test\TEST-PLAN.md (the plan under review), C:\Work\cwn-id7-track-a\hw\docs\REQUIREMENTS.md, C:\Work\Teaching_CWN2026\05_Final_Homework\problems$P (§5 rules, §9 minimum test cases), and C:\Work\Teaching_CWN2026\05_Final_Homework\README.md (sections "กติกากลาง", "ข้อกำหนดของเว็บเพื่อการตรวจ" V1–V17, grading rows D2a–D2d). The executable suite is C:\Work\cwn-id7-track-a\hw\test\e2e\tests\*.spec.ts — check that the plan's steps/expected results match what the suite really asserts.
+
+Check: ≥ 30 TCs · every §9 minimum TC present with the exact expected status · every FR and BR traced to ≥ 1 TC · every numeric rule tested at its boundary values · expected results correct per the problem file · V1–V17 all covered · Exit Criteria numeric and consistent · TCs that are not deterministic or depend on order/timing · anything a grader would mark wrong.
+
+Output exactly: a numbered list, each item: ID (D3-a-NN) · severity (High/Medium/Low) · section/TC · problem · concrete recommendation. Then a final line: "High: <n> · Medium: <n> · Low: <n>".
+````
+
+## 15. ข้อความเพิ่มเติมระหว่างทำงาน (SendMessage)
 
 - 2026-12-16T10:25:50.473Z · add zone to nginx upstream blocks
 
