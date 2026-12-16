@@ -15,8 +15,7 @@ test("TC-ITEM-1 หน้ารายละเอียดแสดงจำน�
   await page.getByTestId("result-open").first().click();
   await page.waitForURL(new RegExp(`/items/${row.id}$`));
   await expect(page.getByTestId("item-status")).toHaveAttribute("data-status", "OK");
-  await expect(page.locator(".counts")).toContainText("9");
-  await expect(page.locator(".counts")).toContainText("21");
+  await expect(page.locator(".counts b")).toHaveText(["9", "7", "5", "21"]); // cola · fanta · sprite · total
   await expect(page.locator(".photo .box")).toHaveCount(21); // only boxes with conf >= conf_threshold
   await hold(page, 1500);
   await login(page, "staff2");
@@ -28,6 +27,15 @@ test("TC-ITEM-1 หน้ารายละเอียดแสดงจำน�
 
 test("TC-AI-1 ซ้อมสคริปต์ฝั่ง GPU แบบออฟไลน์ (เทรน · serving · วัดผล · loadgen · failover) ผ่านทุกข้อ", async ({ page }) => {
   test.setTimeout(300_000);
+  // E4: Python >= 3.10 with hw/app/ai/requirements-offline.txt (pytest · PyYAML · FastAPI · Uvicorn)
+  try {
+    execFileSync("python", ["-c", "import sys, pytest, yaml, fastapi, uvicorn; assert sys.version_info >= (3, 10)"], {
+      cwd: AI_DIR, stdio: "pipe",
+    });
+  } catch (err) {
+    throw new Error(`E4 not met: pip install -r hw/app/ai/requirements-offline.txt (Python >= 3.10)
+${err}`);
+  }
   let out = "";
   let ok = true;
   try {
@@ -47,7 +55,7 @@ test("TC-AI-1 ซ้อมสคริปต์ฝั่ง GPU แบบออ�
   await hold(page, 2500);
   expect(ok, out.slice(-2000)).toBe(true);
   expect(summary).toMatch(/\d+ passed/);
-  expect(summary).not.toMatch(/failed|error/);
+  expect(summary).not.toMatch(/failed|error|skipped|xfail|xpass|deselected/);
 });
 
 test("TC-DASH-1 Live Training Dashboard โหมด demo มี 4 ช่องและมุมจอครบ", async ({ page }) => {

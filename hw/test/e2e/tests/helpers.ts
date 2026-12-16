@@ -111,11 +111,23 @@ export async function submitUI(page: Page, files: Fixture[], urgent = false): Pr
 
 /** Bulk setup through the same API the page uses (cookie of the logged-in user). */
 export async function submitAPI(page: Page, files: Fixture[], urgent = false): Promise<number> {
+  return (await submitAPIFull(page, files, urgent)).status;
+}
+
+/** submitAPI plus the Retry-After header (G6). */
+export async function submitAPIFull(page: Page, files: Fixture[], urgent = false): Promise<SubmitResult> {
   const fd = new FormData();
   for (const f of files) fd.append("files", new Blob([new Uint8Array(f.buffer)], { type: f.mimeType }), f.name);
   fd.append("urgent", String(urgent));
   const r = await page.request.post("/api/batches", { multipart: fd });
-  return r.status();
+  return { status: r.status(), retryAfter: r.headers()["retry-after"] ?? null };
+}
+
+/** How many of the logged-in user's items are in `status` right now (API, no page needed). */
+export async function countStatus(page: Page, status: string): Promise<number> {
+  const r = await page.request.get("/api/items");
+  expect(r.status(), "GET /api/items").toBe(200);
+  return ((await r.json()).items as Array<{ status: string }>).filter((i) => i.status === status).length;
 }
 
 export interface Row {

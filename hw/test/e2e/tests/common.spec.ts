@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import {
   APP_DIR, expect, gif, GPU0, GPU1, hold, jpg, login, many, readRows, reportRow, reset, setPaused,
-  submitAPI, submitUI, TAG, test, waitAllFinalAPI, waitFinal,
+  countStatus, submitAPI, submitAPIFull, submitUI, TAG, test, waitAllFinalAPI, waitFinal,
 } from "./helpers";
 
 const MIB5 = 5 * 1024 * 1024;
@@ -170,13 +170,14 @@ test("TC-G4-1 ลำดับ 4:1 ด่วนติดกันไม่เก�
   await hold(page);
 });
 
-test("TC-G5-1 fail2 ล้ม 2 ครั้งแล้วครั้งที่ 3 สำเร็จ data-attempts=3", async ({ page }) => {
+test("TC-G5-1 fail1 ล้ม 1 ครั้ง · fail2 ล้ม 2 ครั้ง แล้วสำเร็จ data-attempts=2 และ 3", async ({ page }) => {
   await reset(page);
   await login(page, "staff1");
-  expect((await submitUI(page, [jpg("fail2_a.jpg")])).status).toBe(201);
-  const [row] = await waitFinal(page, 1, 30_000);
-  expect(row.status).toBe("OK");
-  expect(row.attempts).toBe(3);
+  expect((await submitUI(page, [jpg("fail1_a.jpg"), jpg("fail2_a.jpg")])).status).toBe(201);
+  const rows = await waitFinal(page, 2, 30_000);
+  const by = Object.fromEntries(rows.map((r) => [r.item, r]));
+  expect(by["fail1_a.jpg"]).toMatchObject({ status: "OK", attempts: 2 });
+  expect(by["fail2_a.jpg"]).toMatchObject({ status: "OK", attempts: 3 });
   await hold(page);
 });
 
@@ -216,6 +217,39 @@ test("TC-G6-1 งานปกติค้าง 199/200 รับ · 201 ได�
   }
 });
 
+test("TC-G6-2 P นับทั้งระบบ (2 เขต + PROCESSING) · P + n = 208/209/216/217 ได้ Retry-After 60/120/120/180", async ({ page }) => {
+  await reset(page);
+  // 10 items of U2 in flight: the mock answers hold50 after ~50 s, so they stay PROCESSING during the checks
+  await login(page, "staff2");
+  expect(await submitAPI(page, many("hold50_a9_f9_s9", 10))).toBe(201);
+  await expect.poll(() => countStatus(page, "PROCESSING"), { timeout: 15_000 }).toBe(10);
+  await setPaused(page, true);
+  try {
+    for (let i = 0; i < 3; i += 1) expect(await submitAPI(page, many(`a9_f9_s9_u2b${i}`, 30))).toBe(201);
+    await login(page, "staff1");
+    for (let i = 0; i < 3; i += 1) expect(await submitAPI(page, many(`a9_f9_s9_u1b${i}`, 30))).toBe(201);
+    expect(await submitAPI(page, many("a9_f9_s9_u1b3", 10))).toBe(201); // P = 10 PROCESSING + 190 QUEUED = 200
+    for (const [n, seconds] of [[8, "60"], [9, "120"], [16, "120"]] as const) {
+      const r = await submitAPIFull(page, many(`a9_f9_s9_x${n}`, n));
+      expect(r.status, `P + n = ${200 + n}`).toBe(429);
+      expect(r.retryAfter, `Retry-After at P + n = ${200 + n}`).toBe(seconds);
+    }
+    const at217 = await submitUI(page, many("a9_f9_s9_x17", 17));
+    expect(at217.status).toBe(429);
+    expect(at217.retryAfter).toBe("180");
+    await expect(page.getByTestId("submit-error")).toContainText("Retry-After: 180");
+    await hold(page, 800);
+    // still in flight after the checks (so they were counted), and the rejected batches stored nothing
+    await login(page, "staff2");
+    expect(await countStatus(page, "PROCESSING")).toBe(10);
+    await login(page, "admin1");
+    await expect(page.getByTestId("telemetry-pending")).toHaveText("200");
+    await hold(page);
+  } finally {
+    await setPaused(page, false);
+  }
+});
+
 test("TC-G8-1 เหตุผล 9 ตัวอักษรถูกปฏิเสธ สถานะไม่เปลี่ยน", async ({ page }) => {
   await reset(page);
   await login(page, "staff1");
@@ -236,7 +270,7 @@ test("TC-G8-1 เหตุผล 9 ตัวอักษรถูกปฏิเ
   await hold(page);
 });
 
-test("TC-G8-2 เหตุผล 10 และ 11 ตัวอักษรรับ สถานะเดิมยังอยู่", async ({ page }) => {
+test("TC-G8-2 เหตุผล 10 และ 11 ตัวอักษรรับ สถานะเดิมยังอยู่ · แก้ซ้ำได้ประวัติครบ 2 แถว", async ({ page }) => {
   await reset(page);
   await login(page, "staff1");
   await submitUI(page, [jpg("a8_f6_s6.jpg"), jpg("a7_f6_s6.jpg")]);
@@ -258,6 +292,28 @@ test("TC-G8-2 เหตุผล 10 และ 11 ตัวอักษรรั�
     await expect(row).toHaveAttribute("data-original-status", from);
     await hold(page, 600);
   }
+  // second override of the same item: both changes are kept with who, when and why; the model's status stays
+  const reason2 = "ตรวจซ้ำพบขวดไม่ครบ";
+  const row = rowOf(page, "a8_f6_s6.jpg");
+  await row.getByTestId("override-open").click();
+  await page.getByTestId("override-status").selectOption("ALERT");
+  await page.getByTestId("override-reason").fill(reason2);
+  await page.getByTestId("override-submit").click();
+  await expect(page.getByTestId("override-dialog")).toHaveCount(0);
+  await expect(row).toHaveAttribute("data-status", "ALERT");
+  await expect(row).toHaveAttribute("data-original-status", "OK");
+  await page.goto(`/items/${await row.getAttribute("data-id")}`);
+  await expect(page.getByTestId("item-status")).toHaveAttribute("data-status", "ALERT");
+  const entries = page.getByTestId("override-entry");
+  await expect(entries).toHaveCount(2);
+  const history = await entries.evaluateAll((els) => els.map((e) => ({ ...(e as HTMLElement).dataset })));
+  expect(history.map((h) => [h.from, h.to, h.user, h.reason])).toEqual([
+    ["OK", "WARN", "reviewer1", reason10],
+    ["WARN", "ALERT", "reviewer1", reason2],
+  ]);
+  const at = history.map((h) => h.at ?? "");
+  for (const t of at) expect(t).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  expect(at[0] <= at[1], `${at[0]} then ${at[1]}`).toBe(true);
   await hold(page);
 });
 

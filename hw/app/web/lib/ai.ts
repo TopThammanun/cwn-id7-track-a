@@ -1,3 +1,4 @@
+import { timedCall } from "./attempts";
 import { q } from "./db";
 import type { Box } from "./rules";
 
@@ -16,8 +17,6 @@ export interface AiResult {
   error: string | null;
 }
 
-const TIMEOUT_MS = 60_000; // G5: more than 60 s counts as a failed attempt
-
 function isRaw(x: unknown): x is AiRaw {
   const r = x as AiRaw;
   return !!r && Array.isArray(r.boxes) && typeof r.conf_threshold === "number" &&
@@ -31,12 +30,11 @@ export async function detect(itemId: string, filename: string, attempt: number):
     return { ok: false, httpStatus: 0, upstream: null, requestId: null, raw: null, error: "image missing" };
   }
   const base = (process.env.AI_BASE_URL || "http://nginx:8080").replace(/\/$/, "");
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
+  // G5: no complete answer within 60 s -> aborted -> failed attempt
+  const t = await timedCall(async (signal) => {
     const res = await fetch(`${base}/v1/detect`, {
       method: "POST",
-      signal: ctrl.signal,
+      signal,
       headers: {
         Authorization: `Bearer ${process.env.AI_API_KEY || ""}`,
         "Content-Type": "application/json",
@@ -44,26 +42,26 @@ export async function detect(itemId: string, filename: string, attempt: number):
       },
       body: JSON.stringify({ id: itemId, filename, image_b64: Buffer.from(blob.data).toString("base64") }),
     });
-    const upstream = res.headers.get("x-upstream");
-    const requestId = res.headers.get("x-request-id");
-    const text = await res.text();
-    if (res.status !== 200) {
-      return { ok: false, httpStatus: res.status, upstream, requestId, raw: null, error: `HTTP ${res.status}` };
-    }
-    let body: { raw?: unknown };
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return { ok: false, httpStatus: 200, upstream, requestId, raw: null, error: "response is not JSON" };
-    }
-    if (!isRaw(body.raw)) {
-      return { ok: false, httpStatus: 200, upstream, requestId, raw: null, error: "response has no raw.boxes" };
-    }
-    return { ok: true, httpStatus: 200, upstream, requestId, raw: body.raw, error: null };
-  } catch (err) {
-    const msg = ctrl.signal.aborted ? "timeout > 60 s" : `connect: ${(err as Error).message}`;
+    return { res, text: await res.text() };
+  });
+  if (!t.ok) {
+    const msg = t.timedOut ? "timeout > 60 s" : `connect: ${t.error.message}`;
     return { ok: false, httpStatus: 0, upstream: null, requestId: null, raw: null, error: msg };
-  } finally {
-    clearTimeout(timer);
   }
+  const { res, text } = t.value;
+  const upstream = res.headers.get("x-upstream");
+  const requestId = res.headers.get("x-request-id");
+  if (res.status !== 200) {
+    return { ok: false, httpStatus: res.status, upstream, requestId, raw: null, error: `HTTP ${res.status}` };
+  }
+  let body: { raw?: unknown };
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return { ok: false, httpStatus: 200, upstream, requestId, raw: null, error: "response is not JSON" };
+  }
+  if (!isRaw(body.raw)) {
+    return { ok: false, httpStatus: 200, upstream, requestId, raw: null, error: "response has no raw.boxes" };
+  }
+  return { ok: true, httpStatus: 200, upstream, requestId, raw: body.raw, error: null };
 }

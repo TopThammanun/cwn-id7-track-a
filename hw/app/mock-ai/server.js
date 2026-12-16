@@ -1,6 +1,7 @@
 // mock-ai · CoolerCheck · same API contract as the GPU FastAPI server (POST /v1/detect)
 // The result comes from the file name: a<cola>_f<fanta>_s<sprite>[_suffix].<ext>; other names = a8_f8_s8.
-// "poison" in the name -> HTTP 500 every time · "fail2" -> HTTP 500 while X-Attempt <= 2.
+// "poison" in the name -> HTTP 500 every time · "fail1" / "fail2" -> HTTP 500 while X-Attempt <= 1 / 2
+// "hold<seconds>" (e.g. hold50) -> answer after that many extra seconds (keeps the item PROCESSING, < 60 s).
 const http = require("node:http");
 
 const PORT = Number(process.env.PORT || 8101);
@@ -64,9 +65,11 @@ const server = http.createServer((req, res) => {
     const filename = String(body.filename || "");
     const attempt = Number(req.headers["x-attempt"] || 1);
     const started = Date.now();
+    const lower = filename.toLowerCase();
+    const hold = /hold(\d{1,2})/.exec(lower);
     setTimeout(() => {
-      const lower = filename.toLowerCase();
       if (lower.includes("poison")) return send(res, 500, { error: "mock poison" });
+      if (lower.includes("fail1") && attempt <= 1) return send(res, 500, { error: `mock fail1 attempt ${attempt}` });
       if (lower.includes("fail2") && attempt <= 2) return send(res, 500, { error: `mock fail2 attempt ${attempt}` });
       const counts = countsFromName(filename);
       send(res, 200, {
@@ -77,7 +80,7 @@ const server = http.createServer((req, res) => {
         infer_ms: Date.now() - started,
         served_by: NAME,
       });
-    }, DELAY_MS);
+    }, DELAY_MS + (hold ? Number(hold[1]) * 1000 : 0));
   });
 });
 

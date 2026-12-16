@@ -1,0 +1,6 @@
+# Offline rehearsal of the GPU-side scripts on the test machine (TC-AI-1 · Test Plan E4) · no GPU, torch or ultralytics
+# Python >= 3.10 (checked on 3.13.7) · pip install -r hw/app/ai/requirements-offline.txt
+pytest>=8
+pyyaml>=6
+fastapi>=0.110
+uvicorn>=0.29

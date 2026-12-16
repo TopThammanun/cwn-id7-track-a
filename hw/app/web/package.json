@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "node start.mjs",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --experimental-strip-types --test tests/rules.test.ts"
+    "test:unit": "node --experimental-strip-types --test tests/rules.test.ts tests/attempts.test.ts"
   },
   "dependencies": {
     "next": "15.5.29",

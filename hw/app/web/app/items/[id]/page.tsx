@@ -60,9 +60,12 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           {history.length > 0 && (
             <>
               <h3>ประวัติการแก้ผล</h3>
-              <ul>
+              <ul data-testid="override-history">
                 {history.map((h, i) => (
-                  <li key={i}>{h.at} · {h.username}: {h.from} → {h.to} · “{h.reason}”</li>
+                  <li key={i} data-testid="override-entry" data-from={h.from} data-to={h.to} data-user={h.username}
+                    data-at={h.at} data-reason={h.reason}>
+                    {h.at} · {h.username}: {h.from} → {h.to} · “{h.reason}”
+                  </li>
                 ))}
               </ul>
             </>

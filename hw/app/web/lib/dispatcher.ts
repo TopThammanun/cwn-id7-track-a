@@ -2,8 +2,9 @@
 // NGINX (G5: up to 3 attempts), stores the model result and the status computed by lib/rules.ts.
 import { q, tx } from "./db";
 import { bus, generation } from "./bus";
-import { detect } from "./ai";
+import { detect, type AiResult } from "./ai";
 import { recordUpstream } from "./telemetry";
+import { runAttempts } from "./attempts";
 import { answerFromRaw, evaluate, MAX_ATTEMPTS, MAX_URGENT_STREAK } from "./rules";
 
 interface Picked {
@@ -64,30 +65,37 @@ export async function processItem(item: Picked): Promise<void> {
   const gen = item.gen ?? generation();
   let lastError = `interrupted after ${item.attempts} attempts`;
   // G5 budget counts attempts made before a restart too (attempts is stored before each call)
-  for (let attempt = item.attempts + 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    await q("UPDATE items SET attempts = $2 WHERE id = $1", [item.id, attempt]);
-    const r = await detect(item.id, item.filename, attempt);
-    await recordUpstream(r.upstream, r.httpStatus, gen);
-    if (r.ok && r.raw) {
-      const answer = answerFromRaw(r.raw);
-      const { status, reasons } = evaluate(answer);
-      await q(
-        `UPDATE items SET status = $2, original_status = $2, raw = $3, answer = $4, reasons = $5,
-                upstream = $6, request_id = $7, error = NULL, finished_at = now()
-          WHERE id = $1`,
-        [item.id, status, JSON.stringify(r.raw), JSON.stringify(answer), reasons.join(" · "), r.upstream, r.requestId],
-      );
-      bus().emit("item", { id: item.id, status });
-      return;
-    }
-    lastError = r.error ?? "failed";
-    await q("UPDATE items SET upstream = $2, request_id = $3, error = $4 WHERE id = $1", [
-      item.id,
-      r.upstream,
-      r.requestId,
-      `attempt ${attempt}: ${lastError}`,
-    ]);
-    if (attempt < MAX_ATTEMPTS) await sleep(300);
+  const { result } = await runAttempts<AiResult>(
+    item.attempts + 1,
+    MAX_ATTEMPTS,
+    async (attempt) => {
+      await q("UPDATE items SET attempts = $2 WHERE id = $1", [item.id, attempt]);
+      const r = await detect(item.id, item.filename, attempt);
+      await recordUpstream(r.upstream, r.httpStatus, gen);
+      if (!(r.ok && r.raw)) {
+        lastError = r.error ?? "failed";
+        await q("UPDATE items SET upstream = $2, request_id = $3, error = $4 WHERE id = $1", [
+          item.id,
+          r.upstream,
+          r.requestId,
+          `attempt ${attempt}: ${lastError}`,
+        ]);
+      }
+      return { ...r, ok: r.ok && !!r.raw };
+    },
+    () => sleep(300),
+  );
+  if (result?.ok && result.raw) {
+    const answer = answerFromRaw(result.raw);
+    const { status, reasons } = evaluate(answer);
+    await q(
+      `UPDATE items SET status = $2, original_status = $2, raw = $3, answer = $4, reasons = $5,
+              upstream = $6, request_id = $7, error = NULL, finished_at = now()
+        WHERE id = $1`,
+      [item.id, status, JSON.stringify(result.raw), JSON.stringify(answer), reasons.join(" · "), result.upstream, result.requestId],
+    );
+    bus().emit("item", { id: item.id, status });
+    return;
   }
   // G5: 3 failed attempts -> ERROR, no 4th call
   await q(
