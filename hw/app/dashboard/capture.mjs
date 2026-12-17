@@ -2,7 +2,11 @@
 // Timelapse capture: every CAPTURE_INTERVAL_S (20 s) while the box phase is train or eval, screenshot
 // the dashboard at 1280x720 → JPEG q70 → frames/<phase>_NNNN.jpg (≤ 150 KB, lower quality only if
 // needed), then copy it to the box right away: scp into a staging dir + ssh mv, so the recorder never
-// hashes a half-written frame. Stops when the phase leaves train/eval.
+// hashes a half-written frame. Stops when the phase leaves train/eval, or when frames/STOP exists
+// (create it before switching phase, so the last frame is hashed inside the phase it shows).
+// K15: in `train` the recorder writes one heartbeat every 60 s and a frame first hashed > 60 s after its
+// capture time is outside the chain, so train frames are taken at beat + 8 s, + 28 s, + 48 s (re-anchored
+// on the box's latest heartbeat line every frame): each one is hashed 12-52 s after capture.
 // usage: node capture.mjs [--no-upload] [--count N] [--interval S] [--phase train|eval] [--keep-going]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,6 +24,9 @@ const TOTAL_LIMIT = 30 * 1000 * 1000;
 const LATE_MS = 60 * 1000;
 const QUALITIES = [70, 62, 55, 48, 40];
 const NAME = /^(train|eval)_(\d{4,})\.jpg$/;
+const BEAT_MS = 60 * 1000;
+const BEAT_OFFSETS_MS = [8000, 28000, 48000];
+const HEARTBEAT = '~/evidence/evidence/live/heartbeat.jsonl';
 
 if (upload && !cfg.host) {
   console.error('BOX_HOST is empty: set it in .env, or run with --no-upload for a dry run');
@@ -60,6 +67,21 @@ function startIndex(phase, remoteNames) {
 async function dashboardState() {
   const r = await fetch(new URL('api/state', cfg.dashUrl), { signal: AbortSignal.timeout(5000) });
   return r.json();
+}
+
+async function lastBeat() {
+  const r = await remote(`tail -n 1 ${HEARTBEAT}`);
+  try {
+    const b = JSON.parse(r.stdout);
+    const at = Date.parse(b.ts_utc);
+    return Number.isFinite(at) ? { at, phase: b.phase } : null;
+  } catch { return null; }
+}
+
+function alignedDue(beatAt, now) {
+  for (let k = 0; ; k += 1) {
+    for (const o of BEAT_OFFSETS_MS) if (beatAt + k * BEAT_MS + o > now + 500) return beatAt + k * BEAT_MS + o;
+  }
 }
 
 async function uploadFrame(name) {
@@ -122,17 +144,25 @@ let stopping = false;
 process.on('SIGINT', () => { stopping = true; log('stopping after the current frame...'); });
 
 log(`capture every ${cfg.captureIntervalS}s from ${cfg.dashUrl} → ${cfg.framesDir}${upload ? ` → ${sshTarget(cfg)}:~/${cfg.remoteFramesDir}/` : ' (no upload)'}`);
-let t0 = Date.now();
-for (let tick = 0; !stopping && count < maxFrames; tick += 1) {
-  let due = t0 + tick * intervalMs;
+const stopPath = path.join(cfg.framesDir, 'STOP');
+fs.rmSync(stopPath, { force: true });
+let nextDue = Date.now();
+let lastPhase = null;
+while (!stopping && count < maxFrames) {
+  let due = nextDue;
+  if (upload && lastPhase === 'train') {
+    const beat = await lastBeat();
+    if (beat?.phase === 'train') due = alignedDue(beat.at, Date.now());
+    else log('could not read the latest train heartbeat: keeping the plain 20 s grid for this frame');
+  }
   if (Date.now() - due > intervalMs) {
     log('fell behind schedule (sleep or slow screenshot?): resyncing the 20 s grid');
-    t0 = Date.now();
-    tick = 0;
-    due = t0;
+    due = Date.now();
   }
   await new Promise((ok) => setTimeout(ok, Math.max(0, due - Date.now())));
+  nextDue = due + intervalMs;
   if (stopping) break;
+  if (fs.existsSync(stopPath)) { log('frames/STOP found: capture finished'); break; }
   for (const f of retry.splice(0)) startUpload(f);
 
   let phase = forcePhase;
@@ -146,6 +176,12 @@ for (let tick = 0; !stopping && count < maxFrames; tick += 1) {
     lastWait = msg;
     continue;
   }
+  if (upload && phase === 'train' && lastPhase !== 'train') {
+    lastPhase = phase;           // first train frame waits for its heartbeat slot instead of firing at once
+    nextDue = Date.now();
+    continue;
+  }
+  lastPhase = phase;
   started = true;
   next[phase] ??= startIndex(phase, remoteNames);
   const name = `${phase}_${String(next[phase]).padStart(4, '0')}.jpg`;

@@ -67,18 +67,28 @@ async function open(page, url) {
   await page.waitForFunction(() => !document.documentElement.hasAttribute('data-hw-curtain'), null, { timeout: 10000 }).catch(() => {});
 }
 
-// Scroll the Billing row of this instance (by instance id, then label) into the middle and outline it.
+// Scroll the Billing row of this instance (by instance id, then label) into the middle, expand it and
+// outline it. Vast.ai shows only dates per row; the expanded row adds GPU hours × rate, storage and transfer.
 async function focusRow(page) {
   for (const needle of [iid, label].filter(Boolean)) {
     const hit = page.locator('body').getByText(String(needle), { exact: false }).first();
     if (!(await hit.count())) continue;
+    const expanded = await hit.evaluate((el) => {
+      let e = el.closest('tr,[role=row],li') || el;
+      while (e.parentElement && (e.getBoundingClientRect().width < 900 || !e.querySelector('svg'))) e = e.parentElement;
+      const chevron = [...e.querySelectorAll('svg')].pop();
+      (chevron?.closest('button') || chevron)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      return Boolean(chevron);
+    });
+    await sleep(1500);
     await hit.evaluate((el) => {
       let e = el.closest('tr,[role=row],li') || el;
-      while (e.parentElement && e.getBoundingClientRect().width < 500) e = e.parentElement;
+      while (e.parentElement && (e.getBoundingClientRect().width < 900 || !e.querySelector('svg'))) e = e.parentElement;
       e.scrollIntoView({ block: 'center' });
       e.style.outline = '3px solid #ffd33d';
       e.style.outlineOffset = '2px';
     });
+    if (!expanded) log('billing row found but no expand control: the video shows the collapsed row');
     return String(needle);
   }
   return null;

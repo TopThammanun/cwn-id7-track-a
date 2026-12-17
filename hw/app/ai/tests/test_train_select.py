@@ -62,6 +62,10 @@ def simulate(rec, tr, clock, epoch_s, fitness_by_epoch):
         if tr.stop or epoch + 1 >= tr.epochs:
             break
         epoch += 1
+    # BaseTrainer.final_eval: validator on best.pt, then on_fit_epoch_end again, epoch one past the loop, no loss
+    tr.epoch = epoch + 1
+    tr.metrics = {"metrics/mAP50(B)": 0.95}
+    rec.on_fit_epoch_end(tr)
     rec.on_train_end(tr)
 
 

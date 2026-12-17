@@ -108,6 +108,8 @@ class Recorder:
         self.epoch_durations = []
         self.best_epoch = None
         self.last_epoch = 0
+        self.val_step = None
+        self.final_val_map50 = None
         self.baseline = None
         self.adjustments = []
         self.stopped_by_guard = None
@@ -182,6 +184,14 @@ class Recorder:
               f"{'' if ok else ' MISMATCH'})", flush=True)
 
     def on_fit_epoch_end(self, trainer):
+        if self.last_epoch and self.step == self.val_step:
+            # Ultralytics BaseTrainer.final_eval re-validates best.pt after the loop and fires this callback again
+            # with trainer.epoch one past the last epoch and no new optimizer step: not an epoch, keep it out of
+            # val-log.csv and of the epoch count (run 1 reported 61 for 60 trained epochs)
+            map50 = (trainer.metrics or {}).get("metrics/mAP50(B)")
+            self.final_val_map50 = float(map50) if map50 is not None else None
+            return
+        self.val_step = self.step
         now = self.clock()
         epoch_num = trainer.epoch + 1
         self.last_epoch = epoch_num
@@ -256,6 +266,7 @@ def write_train_config(path: Path, rec: Recorder, a, extra: dict):
         "baseline_checkpoint": f"baseline.pt (end of epoch {BASELINE_EPOCH})",
         "baseline": rec.baseline,
         "best_epoch_ultralytics": rec.best_epoch,
+        "final_val_map50_best_pt": rec.final_val_map50,
         "total_optimizer_steps": rec.step,
         "time_budget_min": a.budget_min,
         "stop_rule": "fixed epochs; wall-clock guard (no Ultralytics time=) may lower epochs/refit LR or stop",
