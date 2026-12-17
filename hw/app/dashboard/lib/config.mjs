@@ -102,6 +102,9 @@ export function run(cmd, argv, { input, timeoutMs = 60000, cwd } = {}) {
     p.stderr.on('data', (d) => { stderr += d; });
     p.on('error', (e) => { clearTimeout(timer); resolve({ code: -1, stdout, stderr: String(e.message) }); });
     p.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+    // a child that exits before reading stdin (ssh dropped by the box) gives EOF/EPIPE here; the exit code
+    // already reports the failure, unhandled it crashed capture.mjs in the middle of the eval phase (run 2)
+    p.stdin.on('error', (e) => { stderr += `\n[stdin ${e.code || e.message}]`; });
     if (input !== undefined) p.stdin.end(input); else p.stdin.end();
   });
 }

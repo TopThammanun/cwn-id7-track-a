@@ -5,8 +5,8 @@
 // hashes a half-written frame. Stops when the phase leaves train/eval, or when frames/STOP exists
 // (create it before switching phase, so the last frame is hashed inside the phase it shows).
 // K15: in `train` the recorder writes one heartbeat every 60 s and a frame first hashed > 60 s after its
-// capture time is outside the chain, so train frames are taken at beat + 8 s, + 28 s, + 48 s (re-anchored
-// on the box's latest heartbeat line every frame): each one is hashed 12-52 s after capture.
+// capture time is outside the chain, so train frames are taken at beat + 6 s, + 26 s, + 46 s (re-anchored
+// on the box's latest heartbeat line every frame): each one is hashed 14-54 s after capture.
 // usage: node capture.mjs [--no-upload] [--count N] [--interval S] [--phase train|eval] [--keep-going]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +25,7 @@ const LATE_MS = 60 * 1000;
 const QUALITIES = [70, 62, 55, 48, 40];
 const NAME = /^(train|eval)_(\d{4,})\.jpg$/;
 const BEAT_MS = 60 * 1000;
-const BEAT_OFFSETS_MS = [8000, 28000, 48000];
+const BEAT_OFFSETS_MS = [6000, 26000, 46000];
 const HEARTBEAT = '~/evidence/evidence/live/heartbeat.jsonl';
 
 if (upload && !cfg.host) {
@@ -70,12 +70,23 @@ async function dashboardState() {
 }
 
 async function lastBeat() {
-  const r = await remote(`tail -n 1 ${HEARTBEAT}`);
+  const r = await run('ssh', [...sshArgs(cfg), sshTarget(cfg), `tail -n 1 ${HEARTBEAT}`], { timeoutMs: 12000 });
   try {
     const b = JSON.parse(r.stdout);
     const at = Date.parse(b.ts_utc);
     return Number.isFinite(at) ? { at, phase: b.phase } : null;
   } catch { return null; }
+}
+
+// Latest known `train` heartbeat time. Beats are ~60 s apart, so an anchor a few minutes old still predicts
+// the next one to within a second; it is refreshed in the background so a slow or failed SSH read
+// (seen once at 28 s) never delays a frame.
+let anchor = null;
+let anchorBusy = false;
+function refreshAnchor() {
+  if (anchorBusy) return Promise.resolve();
+  anchorBusy = true;
+  return lastBeat().then((b) => { if (b?.phase === 'train') anchor = b.at; }).finally(() => { anchorBusy = false; });
 }
 
 function alignedDue(beatAt, now) {
@@ -84,12 +95,14 @@ function alignedDue(beatAt, now) {
   }
 }
 
+// One SSH connection per frame (stdin -> staging file -> mv): scp + a second ssh for the mv took 9-25 s to a
+// far-away box, too slow for the beat + 46 s slot
 async function uploadFrame(name) {
-  const scp = await run('scp', [...sshArgs(cfg, { scp: true }), name, `${sshTarget(cfg)}:${cfg.remoteStageDir}/${name}`],
-    { cwd: cfg.framesDir, timeoutMs: 40000 });
-  if (scp.code !== 0) return `scp: ${scp.stderr.trim().split('\n').pop()}`;
-  const mv = await remote(`mv -f ${cfg.remoteStageDir}/${name} ${cfg.remoteFramesDir}/${name}`);
-  return mv.code === 0 ? null : `mv: ${mv.stderr.trim().split('\n').pop()}`;
+  const buf = fs.readFileSync(path.join(cfg.framesDir, name));
+  const r = await run('ssh', [...sshArgs(cfg), sshTarget(cfg),
+    `cat > ${cfg.remoteStageDir}/${name} && mv -f ${cfg.remoteStageDir}/${name} ${cfg.remoteFramesDir}/${name}`],
+  { input: buf, timeoutMs: 40000 });
+  return r.code === 0 ? null : `ssh: ${r.stderr.trim().split('\n').pop()}`;
 }
 
 const pending = new Set();
@@ -151,9 +164,10 @@ let lastPhase = null;
 while (!stopping && count < maxFrames) {
   let due = nextDue;
   if (upload && lastPhase === 'train') {
-    const beat = await lastBeat();
-    if (beat?.phase === 'train') due = alignedDue(beat.at, Date.now());
-    else log('could not read the latest train heartbeat: keeping the plain 20 s grid for this frame');
+    if (anchor === null) await refreshAnchor();
+    else refreshAnchor();
+    if (anchor !== null) due = alignedDue(anchor, Date.now());
+    else log('no train heartbeat read yet: keeping the plain 20 s grid for this frame');
   }
   if (Date.now() - due > intervalMs) {
     log('fell behind schedule (sleep or slow screenshot?): resyncing the 20 s grid');
@@ -186,7 +200,8 @@ while (!stopping && count < maxFrames) {
   next[phase] ??= startIndex(phase, remoteNames);
   const name = `${phase}_${String(next[phase]).padStart(4, '0')}.jpg`;
   await page.evaluate((n) => window.__setFrame(n), name);
-  const fresh = await page.evaluate(() => window.__refresh());
+  const fresh = await page.evaluate(() => Promise.race([window.__refresh(),
+    new Promise((ok) => setTimeout(() => ok('no answer in 3 s'), 3000))]));
   if (fresh !== true) log(`dashboard refresh failed (${fresh}): frame shows the last known data`);
   const at = Date.now();
   let buf;
