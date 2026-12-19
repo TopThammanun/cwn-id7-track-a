@@ -1,12 +1,13 @@
 # DELIVERY · CoolerCheck (แทร็ก A ข้อ 10 · YOLO11s)
 
-ป้ายเครื่อง `hw-7a-u59f6q` · เลขผู้สอบ 7 · ธรรมนูญ อ้ายคำแดง · สถานะ ณ 17 ธันวาคม 2569 (หลังเช่า GPU)
+ป้ายเครื่อง `hw-7a-u59f6q` · เลขผู้สอบ 7 · ธรรมนูญ อ้ายคำแดง · สถานะ ณ 19 ธันวาคม 2569 (หลังรันบน GPU รอบที่ใช้ส่ง)
 
 ## 1. สรุปผู้บริหาร
 
 - **ส่งมอบแล้ว (ทดสอบผ่าน):** เว็บโหมดจำลองครบตาม "ข้อกำหนดของเว็บเพื่อการตรวจ" · เปิดด้วย 3 คำสั่งจาก clone ใหม่ได้ `/api/health` ใน 91 วินาที · Playwright **50/50 ผ่าน** (รวม Test Case ขั้นต่ำของโจทย์ 20/20) พร้อม GIF ทุกข้อ · โหมด `BUG_MODE=1` ถูกชุดทดสอบจับได้ 3 กติกาจาก 3 (R1 · R4 · G3) · unit test ของเว็บ 72/72 (กติกา + G5 timeout) · ซ้อมสคริปต์ฝั่ง GPU แบบออฟไลน์ 27/27
-- **รันบน GPU จริงแล้ว (16 ธ.ค. 2569 18:55–20:14 UTC · Vast.ai `66270016` · 2× RTX 3090 · Adelaide, Australia):** เทรน YOLO11s 60 epoch ใน 15.9 นาที · validation `status_agreement` **97.3** (Baseline epoch 3 = 92.2 · +5.1) · ชุดวัดผลลับตอบครบ 200/200 ทั้ง 2 โมเดล ไม่มี error · ความจุ `c1` 64 · `c2` 96 · `c3` **192** คนพร้อมกันภายใต้ SLO · Failover **ผ่าน** (error ทุกช่วง = 0) · `selfcheck.py` PASS · ต่อเว็บโหมด GPU ส่ง 10 รายการแรกของ `ORDER` ได้สถานะครบ · GIF ฉาก GPU 3 ไฟล์ · หลักฐานสดใน `evidence-live` 652 heartbeat · timelapse · วิดีโอย้อนตรวจ · sha256 ของไฟล์ผลและ weights ตรงกับ heartbeat ล่าสุด
-- **ปิดงานแล้ว:** `vast_billing.csv` (ส่งออก 1 ชั่วโมงหลังลบเครื่อง) · [`results/cost.md`](results/cost.md) ยอดรวมของเครื่องที่ใช้ทำงาน $0.700 · tag และ Release `hw-final` (asset `best.pt` sha256 `feaf8f8b…` · `baseline.pt` sha256 `91ac2828…`)
+- **รันบน GPU จริงแล้ว (19 ธ.ค. 2569 13:04–14:33 UTC · Vast.ai `66786329` · 2× RTX 3090 · Phanom Sarakham, Thailand):** เทรน YOLO11s 60 epoch ใน 25.5 นาที · validation `status_agreement` **97.3** (Baseline epoch 3 = 92.2 · +5.1) · ชุดวัดผลลับตอบครบ 200/200 ทั้ง 2 โมเดล ไม่มี error · ความจุ `c1` 64 · `c2` 64 · `c3` **192** คนพร้อมกันภายใต้ SLO · Failover **ผ่าน** (error ทุกช่วง = 0) · `selfcheck.py` PASS · ต่อเว็บโหมด GPU (ฐานข้อมูลใหม่ว่าง) ส่ง 10 รายการแรกของ `ORDER` ได้สถานะครบ · GIF ฉาก GPU 3 ไฟล์ · หลักฐานสดใน `evidence-live` 634 heartbeat · timelapse (train 77 ภาพ · eval 4 ภาพ) · วิดีโอย้อนตรวจอัดภายใน 1 นาทีหลังลบเครื่อง · sha256 ของไฟล์ผลและ weights ตรงกับ heartbeat ล่าสุด
+- **รอบที่ใช้ส่งคือรอบที่ 3:** รอบ 1 (16 ธ.ค. · `66270016`) ใช้ได้แต่มีจุดที่ผู้ตรวจจำลองพบ (หัวข้อ 5 ตารางท้าย) จึงรันใหม่ · รอบ 2 (17 ธ.ค. · `66484431`) หยุดกลางช่วง `load` เพราะคำสั่งเริ่ม Failover ไม่ถึงเครื่อง (ssh `Connection reset`) และสคริปต์ไม่ได้ลองใหม่ เครื่องค้างจนเครดิตหมด หลักฐานขาดช่วงเกิน 15 นาทีจึงใช้ไม่ได้ · ก่อนรอบ 2 และรอบ 3 ลบ branch `evidence-live` แล้วสร้างใหม่จาก orphan (รอบก่อนเก็บเป็น git bundle นอก repository) จึงเห็นการลบ/สร้าง branch ใน activity ของ GitHub · ทุกไฟล์ใน `results/` และ asset ของ Release มาจากรอบ 3
+- **ปิดงานแล้ว:** `vast_billing.csv` (ส่งออก 1 ชั่วโมง 4 นาทีหลังลบเครื่อง) · [`results/cost.md`](results/cost.md) ยอดรวมของเครื่องที่ใช้ทำงาน (รอบ 3) $0.621 · เครื่องของรอบ 1 และรอบ 2 แยกไว้ในตารางเดียวกัน (รวมทุกเครื่องของข้อนี้ $3.868) · tag และ Release `hw-final` (asset `best.pt` sha256 `b8dab57b…` · `baseline.pt` sha256 `37a16e66…`)
 - **ข้อสรุป:** เว็บและชุดทดสอบ **ส่งมอบได้** ตาม Exit Criteria ทั้ง 6 ข้อของ Test Plan · NFR ด้านคุณภาพโมเดล (บน validation) และ Serving **ผ่านตามข้อมูลจริงบน GPU** (หัวข้อ 4) · ค่าบนชุดวัดผลลับรอ `hw_checker` · งานปิดครบตามขั้นที่ 7 ของระบบหลักฐาน **ส่งมอบทั้งระบบได้**
 
 ## 2. ตาราง User Story → Requirement → Test Case → ผล
@@ -61,7 +62,7 @@ US-20 และ US-21 มีทั้งผลของ Test Case ในโห�
 | `status_agreement` | 92.2 | **97.3** | ≥ 80.0 และ +5.0 |
 | `wape_total` | 7.9 | 5.0 | — |
 
-ชุดวัดผลลับ 200 ภาพ: `baseline_predictions.jsonl` และ `predictions.jsonl` ครบ 200 บรรทัด ไม่มี error ตอบจากกลุ่ม GPU 0 / GPU 1 = 100 / 100 · ค่าตัวชี้วัดคำนวณโดย `hw_checker` · พบ Overfitting หลัง epoch 30 ใน `val_loss` และ mAP50 แต่ `status_agreement` ของ epoch 60 ดีกว่า (รายละเอียดใน COMPARE หัวข้อ 3)
+ชุดวัดผลลับ 200 ภาพ: `baseline_predictions.jsonl` และ `predictions.jsonl` ครบ 200 บรรทัด ไม่มี error ตอบจากกลุ่ม GPU 0 / GPU 1 = 101 / 99 และ 99 / 101 · ค่าตัวชี้วัดคำนวณโดย `hw_checker` · พบ Overfitting หลัง epoch 30 ใน `val_loss` และ mAP50 แต่ `status_agreement` ของ epoch 60 ดีกว่า (รายละเอียดใน COMPARE หัวข้อ 3)
 
 ### Serving ([SERVING.md](results/serving/SERVING.md) · `summary.json`)
 
@@ -69,11 +70,11 @@ SLO: p95 `latency_ms` ≤ 1,000 ms · error < 1%
 
 | แบบ | ความจุ | ที่ขั้นนั้น: p95 · throughput |
 |---|---:|---|
-| `c1` 1 process · `MAX_BATCH=1` | 64 | 825 ms · 79.1 ภาพ/วินาที |
-| `c2` 1 process · Micro-batching 32 | 96 | 786 ms · 137.6 ภาพ/วินาที |
-| `c3` 8 process บน 2 GPU หลัง NGINX `least_conn` | **192** | 799 ms · 276.5 ภาพ/วินาที |
+| `c1` 1 process · `MAX_BATCH=1` | 64 | 1,000 ms · 65.6 ภาพ/วินาที |
+| `c2` 1 process · Micro-batching 32 | 64 | 794 ms · 100.3 ภาพ/วินาที |
+| `c3` 8 process บน 2 GPU หลัง NGINX `least_conn` | **192** | 726 ms · 302.3 ภาพ/วินาที |
 
-Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วินาที 30.03): error [0, 30) · [30, 40) · [40, 90) = 0 · 0 · **0** → **ผ่าน** · `selfcheck.py` PASS (request_id 377,052 ตัวของ loadgen อยู่ใน `nginx_access.log` 1:1)
+Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วินาที 30.06): error [0, 30) · [30, 40) · [40, 90) = 0 · 0 · **0** → **ผ่าน** · `selfcheck.py` PASS (request_id 325,665 ตัวของ loadgen อยู่ใน `nginx_access.log` 1:1)
 
 ### ต่อเว็บ (C1 · [E2E.md](results/deploy/E2E.md))
 
@@ -86,26 +87,28 @@ Failover (96 ผู้ใช้ · หยุด `8201`–`8204` ที่วิ�
 | `nginx -t`: `could not build map_hash, you should increase map_hash_bucket_size: 64` | key จาก `secrets.token_urlsafe(32)` ตามที่ runbook แนะนำยาว 43 ตัว ทำให้ `"Bearer <key>"` เกิน bucket 64 ไบต์ | `cluster.sh apikey` เขียน `map_hash_bucket_size 256;` ในไฟล์ key (แก้ในวันเช่า ซ้อมออฟไลน์ผ่าน 27/27 หลังแก้) |
 | ข้อเสนอที่บอก "South Carolina, US" ได้ IP ของ China Mobile | ช่อง `geolocation` ของ Vast.ai มาจากผู้ให้เช่า | ลบเครื่องนั้นทันที (ใช้ไป $0.02) แล้วตรวจตำแหน่งของ IP ก่อนเช่าเครื่องถัดไป |
 | ข้อเสนอแรกใน California เช่าไม่สำเร็จ (ค้างที่ `loading`) | เครื่องถูกคนอื่นเช่าไปก่อน | ลบแล้วเลือกเครื่องใหม่ (ใช้ไป $0.01) |
-| `gpu-failover.gif` เห็นเฉพาะ `8203` เป็น `down` | `failover.py` เริ่มช้ากว่าคำสั่ง 8 วินาที และหน้า `/telemetry` เปลี่ยนเป็น `down` เฉพาะ upstream ที่คำขอของเว็บไปชน · ดู SERVING.md หัวข้อ 5 | บันทึกตามจริง ไม่รัน Failover ซ้ำ |
-| ช่อง 1 ของ timelapse ไม่มีภาพหน้า Instances ของ Vast.ai (ขึ้น `no snapshot yet`) | storage state ของ Vast.ai พร้อมหลังช่วง `train` และ `eval` จบแล้ว | ใต้ช่องยังมีบรรทัด label · จำนวน GPU · uptime · ราคาต่อชั่วโมงจาก `vastai` CLI · ช่องอื่นและล็อกครบ · storage state ใช้กับวิดีโอย้อนตรวจได้ |
+| คำสั่งเริ่ม recorder ผ่าน ssh ไม่จบ (session ค้างหลัง recorder เริ่มแล้ว) | process ลูกที่ `setsid nohup` ยังถือ session ของ ssh | ตัด ssh ฝั่งเราทิ้งหลัง recorder เขียน heartbeat แล้ว · ทุกคำสั่งรอบนี้มีเวลาจำกัดและลองใหม่เฉพาะตอนต่อไม่ติด (บทเรียนจากรอบ 2) |
+| ภาพ timelapse `train_0078.jpg` (จับ 13:40:04.3Z) ถูกบันทึก sha256 ใน heartbeat ช่วง `eval` (seq 34 · phase-change) | สคริปต์เปลี่ยนเป็น `eval` เร็วไป: ตัวตรวจว่า "ภาพสุดท้ายอยู่ใน heartbeat แล้ว" รับข้อความ error ของ python เป็นผลลัพธ์ · ภาพถูกจับหลัง heartbeat สุดท้ายของช่วง `train` (13:39:58.4Z) 6 วินาที | ย้ายภาพนี้ออกจาก `timelapse/frames/` ก่อนสร้าง `train.mp4` (เก็บไว้นอก branch) · sha256 ของภาพยังอยู่ใน heartbeat seq 34 ตามจริง · ภาพ train 77 ภาพที่เหลือถูกบันทึกในช่วง `train` ห่างกัน 20 วินาที ช้าสุด 54.3 วินาทีหลังเวลาในภาพ · แก้ตัวตรวจแล้วก่อนรันแทร็ก B |
 
 ## 5. สิ่งที่ยังไม่ผ่านหรือยังไม่ได้ทำ
 
 | เรื่อง | สถานะ | ผลต่อการส่งมอบ |
 |---|---|---|
 | ค่าตัวชี้วัดบนชุดวัดผลลับ | รอ `hw_checker` (เราไม่มีเฉลย) · validation ผ่านเกณฑ์ | ไม่ขวางการส่งมอบ |
-| `vast_billing.csv` · `results/cost.md` | เสร็จ · ยอดรวมใน `cost.md` คือผลบวกของแถวของ instance ใน `vast_billing.csv` ($0.700) | — |
-| tag และ Release `hw-final` (asset `best.pt` sha256 `feaf8f8b…` · `baseline.pt` sha256 `91ac2828…`) | สร้างแล้ว · sha256 ของ asset ตรงกับ `model-card.json` และกับ heartbeat ก่อนช่วง `teardown` | — |
+| `vast_billing.csv` · `results/cost.md` | เสร็จ · ยอดรวมใน `cost.md` คือผลบวกของแถวของ instance ใน `vast_billing.csv` ($0.621) | — |
+| tag และ Release `hw-final` (asset `best.pt` sha256 `b8dab57b…` · `baseline.pt` sha256 `37a16e66…`) | สร้างใหม่จากรอบ 3 · sha256 ของ asset ตรงกับ `model-card.json` และกับ heartbeat ก่อนช่วง `teardown` | — |
 | `submission.json` ช่อง `hw_final_commit` | commit ใส่รหัสของตัวเองไม่ได้ จึงใส่รหัสของ commit ก่อนหน้า 1 ขั้น (commit ที่ติด tag ต่างจาก commit นั้นเฉพาะไฟล์ `submission.json`) · รหัสของ commit ที่ติด tag ส่งทาง Google Form | ผู้ตรวจยึด commit ของ tag `hw-final` |
-| `gpu-failover.gif` เห็นกลุ่ม GPU 1 เป็น `down` เพียง 1 จาก 4 upstream | บันทึกข้อจำกัดใน SERVING.md | ยอมรับได้ · ผล Failover ตัดสินจาก `failover_timeline.json` และ `loadgen_raw.jsonl` |
+| M4b (รายการของชุดลับที่อ้างว่าโมเดลตอบผิด) | เลือกด้วยการนับขวดในภาพด้วยตา (ไม่มีเฉลย) · หมายเหตุ: ผู้ทำเคยเห็นผลตรวจจำลองรอบ 1 ที่เทียบกับเฉลยแล้ว จึงไม่ใช่การเลือกแบบปิดตาโดยสมบูรณ์ | แจ้งไว้ให้ผู้ตรวจทราบ |
 
-### ข้อคลาดเคลื่อนที่พบหลังลบเครื่อง (ไม่แก้ไฟล์ใน `results/` เพราะ sha256 ถูกบันทึกใน heartbeat แล้ว)
+### จุดของรอบ 1 ที่แก้แล้วในรอบ 3
 
-| ไฟล์ | สิ่งที่พบ | ค่าที่ถูก |
-|---|---|---|
-| `results/train/train-config.json` (`epochs: 61`) · `model-card.json` (`best_epoch: 61`) · แถวสุดท้ายของ `val-log.csv` (epoch 61 ไม่มี `val_loss`) | `train.py` นับการวัดครั้งสุดท้ายของ Ultralytics (วัด `best.pt` ของมันเองหลังเทรนจบ) เป็น epoch ที่ 61 | เทรนจริง **60 epoch** ตามแผน (`epochs_planned: 60` · `train-log.csv` มี epoch 1–60 รวม 1,523 step) · checkpoint ที่ส่งคือ `last.pt` ของ epoch 60 |
-| `evidence/gif/gpu-e2e.gif` | หน้าผลมีแถวที่ 11 (`cooler.jpg` · item 3684) ค้างจากรอบทดสอบโหมดจำลองก่อนเช่าเครื่อง | `request_id` ของแถวนี้มาจาก NGINX ของโหมดจำลอง จึงไม่อยู่ใน `nginx_access.log` ของเครื่องที่เช่า · 10 รายการของขั้น C1 พบครบ ([E2E.md](results/deploy/E2E.md)) · อัดใหม่ไม่ได้เพราะลบเครื่องแล้ว · บทเรียน: เรียก `/api/test/reset` ก่อนสลับเป็นโหมด GPU |
-| timelapse `eval_0006.jpg` | ภาพสุดท้ายของช่วง `eval` ถูกบันทึก sha256 ใน heartbeat 61.4 วินาทีหลังเวลาในภาพ (เกิน 60 วินาที 1.4 วินาที) | ภาพถูกจับตอนเปลี่ยนช่วงเป็น `serve` ซึ่ง recorder เขียน heartbeat ทุก 60 วินาที · อีก 54 ภาพถูกบันทึกภายใน 60 วินาที |
+| จุดที่พบในรอบ 1 | รอบ 3 |
+|---|---|
+| `train-config.json` รายงาน `epochs: 61` (นับการวัดซ้ำหลังจบลูปของ Ultralytics เป็น epoch) | `train.py` ไม่นับ callback นั้นแล้ว · `epochs: 60` · ค่าที่วัดซ้ำเก็บใน `final_val_map50_best_pt` |
+| `gpu-e2e.gif` มีแถวโหมดจำลองค้างเป็นแถวที่ 11 | ล้างฐานข้อมูลของเว็บ (`docker compose down -v`) ก่อนสลับเป็นโหมด GPU · หน้าผลมี 10 แถวของชุดเดียว |
+| timelapse ภาพสุดท้ายของ `eval` เข้า heartbeat ช้า 61.4 วินาที · ช่อง Vast.ai ไม่มีภาพ | จับภาพตามจังหวะ heartbeat (วินาทีที่ 6 / 26 / 46 หลังแต่ละ heartbeat) และหยุดจับก่อนเปลี่ยนช่วง · ช้าสุด 54.3 วินาที · ล็อกอิน Vast.ai ก่อนเริ่ม ช่อง Instances มีภาพทุกภาพ |
+| `nginx_access.log` มีบรรทัดที่ไม่มี upstream (คำขอที่ NGINX ตอบเอง) | แยกไป `nginx_local.log` (รอบนี้ 0 บรรทัด) ทุกบรรทัดของ `nginx_access.log` มี `$upstream_addr` |
+| `cost.md` อ้างยอดในวิดีโอผิด (−$0.70 แต่วิดีโอแสดง −$0.68) · Billing ไม่เห็นรายละเอียด | วิดีโอกางแถวของ instance ให้เห็นชั่วโมง GPU × ราคา ค่า disk ค่ารับส่งข้อมูล · `cost.md` อ้างยอดตามที่วิดีโอแสดงจริง |
 
 ## 6. ข้อสรุปตาม Exit Criteria
 

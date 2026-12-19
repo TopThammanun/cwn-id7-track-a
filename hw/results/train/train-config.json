@@ -3,7 +3,7 @@
   "base_model": "yolo11s.pt",
   "method": "finetune",
   "seed": 1561149612,
-  "epochs": 61,
+  "epochs": 60,
   "epochs_planned": 60,
   "batch_size": 16,
   "learning_rate": 0.001429,
@@ -20,11 +20,12 @@
   "baseline": {
     "epoch": 3,
     "checkpoint_epoch_index": 2,
-    "copied_utc": "2026-12-16T19:02:35.178Z",
+    "copied_utc": "2026-12-19T13:15:53.043Z",
     "source": "/root/hw/run/ultralytics/coolercheck/weights/last.pt",
     "optimizer_stripped": true
   },
   "best_epoch_ultralytics": 30,
+  "final_val_map50_best_pt": 0.9615879374634901,
   "total_optimizer_steps": 1523,
   "time_budget_min": 50.0,
   "stop_rule": "fixed epochs; wall-clock guard (no Ultralytics time=) may lower epochs/refit LR or stop",
@@ -44,7 +45,7 @@
     "val": "Validation Set (486)",
     "test": "not used"
   },
-  "train_start_utc": "2026-12-16T19:01:24.807Z",
+  "train_start_utc": "2026-12-19T13:14:14.916Z",
   "save_dir": "/root/hw/run/ultralytics/coolercheck",
   "accumulate": 4,
   "iterations_per_epoch": 97,
@@ -53,16 +54,16 @@
     0.001429,
     0.001429
   ],
-  "train_end_utc": "2026-12-16T19:17:01.201Z",
-  "train_seconds": 953.0,
-  "started_utc": "2026-12-16T19:01:10.017Z",
-  "finished_utc": "2026-12-16T19:17:02.080Z",
+  "train_end_utc": "2026-12-19T13:39:29.391Z",
+  "train_seconds": 1532.0,
+  "started_utc": "2026-12-19T13:13:59.442Z",
+  "finished_utc": "2026-12-19T13:39:30.585Z",
   "device": "NVIDIA GeForce RTX 3090",
   "ultralytics_version": "8.4.216",
   "torch_version": "2.8.0+cu128",
   "ultralytics_run": "/root/hw/run/ultralytics/coolercheck",
-  "selected_from": "Ultralytics last.pt of the run (epoch 61), chosen by validation status_agreement only",
-  "best_epoch": 61,
+  "selected_from": "Ultralytics last.pt of the run (epoch 60), chosen by validation status_agreement only",
+  "best_epoch": 60,
   "val_selection": {
     "metric": "status_agreement (R1-R4 + G7) on the 486 validation images, direct model call",
     "thresholds": [
@@ -99,7 +100,7 @@
         "null_answers": 0
       },
       "last.pt": {
-        "epoch": 61,
+        "epoch": 60,
         "conf_threshold": 0.5,
         "n": 486,
         "status_matches": 473,
@@ -312,5 +313,5 @@
       "null_answers": 0
     }
   },
-  "selected_utc": "2026-12-16T19:17:24.564Z"
+  "selected_utc": "2026-12-19T13:39:55.589Z"
 }

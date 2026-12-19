@@ -1,21 +1,21 @@
 {
   "tag": "hw-7a-u59f6q",
   "base_model": "yolo11s.pt",
-  "train_seconds": 953.0,
-  "best_epoch": 61,
+  "train_seconds": 1532.0,
+  "best_epoch": 60,
   "files": [
     {
       "name": "best.pt",
-      "sha256": "feaf8f8bc886c1e560376f24f497f8b48f3e16f98779db54e0294f0da5892616",
+      "sha256": "b8dab57bbea3b36f5454fd8f6190b9a8493307de320b7e88a324b1bb18102f69",
       "bytes": 19194906
     },
     {
       "name": "baseline.pt",
-      "sha256": "91ac28285cd121cc6dd06f27b31e2ebe9520fbf274eda1b2298b0e01cc3dcfa6",
+      "sha256": "37a16e66be350766c5577502f4f5cd5f9b8256229f9a1dff2e56e0fcbeafa05c",
       "bytes": 19217413
     }
   ],
-  "epochs": 61,
+  "epochs": 60,
   "seed": 1561149612,
   "image_size": 960,
   "classes": [

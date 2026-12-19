@@ -1,6 +1,6 @@
 # DATA-CARD · CoolerCheck (hw-7a-u59f6q)
 
-- **Generated (UTC):** 2026-12-16T19:00:01.913Z
+- **Generated (UTC):** 2026-12-19T13:13:21.523Z
 - **Dataset:** Roboflow Universe `roboflow-100/soda-bottles` version 4 (https://universe.roboflow.com/roboflow-100/soda-bottles/dataset/4) · YOLO format · license **CC BY 4.0**
 - **Used:** Training Set -> `train` (1547 images) · Validation Set -> `val` (486 images; used for checkpoint and `conf_threshold` selection)
 - **Not used:** Test Set (216 files in the download) — never read; the folder was deleted right after the download, it is not in `data.yaml`
